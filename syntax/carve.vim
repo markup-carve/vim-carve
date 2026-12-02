@@ -530,7 +530,11 @@ execute 'syntax match carveSnippetDef /^' . s:snippet_def . '/'
       \ . ' contains=carveSnippetName,carveAttrClass,carveAttrKey,carveAttrLang'
 " A leaf extension line `::name[label]{attrs}` (C2-B-238) is a one-line block;
 " as a lazy line of an open paragraph it is text.
-let s:leaf_ext = '::' . s:ext_name . '\[\%([^][]\|\[[^]]*\]\)*\]\%({[^}]*}\)*\s*$'
+" The label nests brackets two deep and skips an escaped character.
+let s:leaf_flat = '\%(\\.\|[^][\\]\)'
+let s:leaf_nest = '\%(' . s:leaf_flat . '\|\[' . s:leaf_flat . '*\]\)'
+let s:leaf_label = '\%(' . s:leaf_flat . '\|\[' . s:leaf_nest . '*\]\)*'
+let s:leaf_ext = '::' . s:ext_name . '\[' . s:leaf_label . '\]\%({[^}]*}\)*\s*$'
 execute 'syntax match carveLeafExt /^\s*' . s:leaf_ext . '/ contains=carveLeafExtName,carveInlineAttr'
 execute 'syntax match carveLeafExtName /::\zs' . s:ext_name . '\ze\[/ contained'
 let s:para_skip = '\%(' . s:interrupt('') . '\|' . s:opener('') . '\|' . s:marker_line

@@ -1286,6 +1286,15 @@ text
 Text after the leaf line with *strong*.
 %%                               ^^^^^^ carveBold
 
+::a[a\]b]
+%%^^ carveLeafExt
+%%  ^ carveLeafExtName
+%%   ^^^^^^ carveLeafExt
+::a[a[b[c]d]e]
+%%^^ carveLeafExt
+%%  ^ carveLeafExtName
+%%   ^^^^^^^^^^^ carveLeafExt
+
 para
 ::a[x]
 %%^^^ (none)
