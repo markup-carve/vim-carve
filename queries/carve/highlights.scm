@@ -207,6 +207,9 @@
 (symbol) @string.special.symbol
 
 (extension_inline) @function.macro
+(leaf_extension) @function.macro
+(leaf_extension_marker_begin) @punctuation.special
+(extension_name) @function.macro
 
 ; Reserved processor syntax (PART 9 section 19). The PARTS are captured, not the
 ; whole run: the directive's own context already keeps `#section` away from the
@@ -219,6 +222,27 @@
 (include_option_name) @variable.parameter
 (include_option_separator) @punctuation.delimiter
 (include_option_value) @constant
+
+; Snippets (C2-B-236, C2-I-128, C2-B-237): the name is a variable, the markers
+; are punctuation. The definition's attribute parts take the attribute rules.
+(snippet_name) @variable
+
+(snippet_use
+  [
+    "{{"
+    "$"
+    "}}"
+  ] @punctuation.special)
+
+(snippet_definition
+  [
+    "{$"
+    "}"
+    "{"
+  ] @punctuation.special)
+
+(snippet_definition
+  ":" @punctuation.delimiter)
 
 (mention) @constant
 
@@ -535,6 +559,8 @@
 [
   (paragraph)
   (table_cell)
+  (snippet_definition
+    value: (content))
   (comment_line)
   (trailing_comment)
   (fenced_comment_block)
@@ -558,6 +584,7 @@
   (identifier)
   (key_value)
   (frontmatter)
+  (snippet_name)
 ] @nospell
 
 (table
@@ -593,6 +620,9 @@
 
 (extension_inline
   content: (content) @string)
+
+(leaf_extension
+  label: (content) @string)
 
 ; The parts of a cell marker run, `|={> .x} `.
 (table_cell_attributes
