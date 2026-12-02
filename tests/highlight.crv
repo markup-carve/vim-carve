@@ -1276,3 +1276,49 @@ text
 {{ $v }}
 = Not a heading
 %%^ (none)
+
+%% A leaf extension line (C2-B-238, markup-carve/carve#7274) is a one-line
+%% block; as a lazy line of text it is text.
+::youtube[abc]{width=640}
+%%^^ carveLeafExt
+%%  ^^^^^^^ carveLeafExtName
+%%         ^^^^^ carveLeafExt
+Text after the leaf line with *strong*.
+%%                               ^^^^^^ carveBold
+
+::a[a\]b]
+%%^^ carveLeafExt
+%%  ^ carveLeafExtName
+%%   ^^^^^^ carveLeafExt
+::a[a[b[c]d]e]
+%%^^ carveLeafExt
+%%  ^ carveLeafExtName
+%%   ^^^^^^^^^^^ carveLeafExt
+
+para
+::a[x]
+%%^^^ (none)
+
+::a[x] y
+%%^^^ (none)
+
+%% Inline extension names (C2-I-094, C2-I-129): no name ends in `-` or `_`,
+%% and none starts behind a letter, a digit or an unescaped colon.
+See :abbr[HTML] and :a_b[w] and :_a[z].
+%%    ^^^^^^^^^^^ carveExtInline
+%%                    ^^^^^^^ carveExtInline
+%%                                ^^^^^^ carveExtInline
+No std::vec[0], :a-[x], :a_[x] or config:items[0].
+%%       ^^^^ (none)
+%%                ^^^ (none)
+%%                        ^^^ (none)
+%%                                        ^^^^^^ (none)
+An escaped \::b[y] colon.
+%%             ^^^^^ carveExtInline
+
+%% A div name glued to its fence opens the div (C2-B-119, markup-carve/carve#7271).
+:::note
+%%^^^ carveDivFence
+%%   ^^^^ carveAdmonition
+x
+:::

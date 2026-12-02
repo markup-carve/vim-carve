@@ -179,7 +179,24 @@ run_case 'a braced underline opens with a delimiter' \
   $'a {_u_} _v_\n' 0 2 punctuation.delimiter 4
 run_case 'a bare underline is text' \
   $'a {_u_} _v_\n' 0 8 - -
-checks=18
+# Shapes tree-sitter-carve learned after 333ae69: snippets (C2-B-236,
+# C2-I-128), the leaf extension line (C2-B-238, markup-carve/carve#7274) and a
+# div name glued to its fence (C2-B-119, markup-carve/carve#7271).
+run_case 'a snippet definition name is a variable' \
+  $'{$ver}: 0.2.0\n' 0 2 variable -
+run_case 'a snippet use name is a variable' \
+  $'Use {{ $ver }}.\n' 0 8 variable -
+run_case 'a leaf extension marker' \
+  $'::youtube[abc]{width=640}\n' 0 0 punctuation.special 2
+run_case 'a leaf extension name' \
+  $'::youtube[abc]{width=640}\n' 0 2 function.macro 9
+run_case 'a leaf extension label' \
+  $'::youtube[abc]{width=640}\n' 0 10 string 13
+run_case 'a leaf line with text behind it is prose' \
+  $'::a[x] y\n' 0 0 - -
+run_case 'a glued div name is the div type' \
+  $':::note\nx\n:::\n' 0 3 type 7
+checks=25
 
 if ((${#fails[@]})); then
   printf 'tree-sitter capture failures:\n'
