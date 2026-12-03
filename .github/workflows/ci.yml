@@ -74,7 +74,7 @@ jobs:
           node-version: '22'
       - name: Build the carve CLI from carve-js main
         env:
-          CARVE_JS_REV: fb2718493f3bcb70b4a26d05ae2ee084ec978552
+          CARVE_JS_REV: c09f4250a541ad80d8aff0028860c839b2504006
         run: |
           git init --quiet "$RUNNER_TEMP/carve-js"
           cd "$RUNNER_TEMP/carve-js"
