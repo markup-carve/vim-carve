@@ -6,10 +6,12 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-version="$(carve --version 2>/dev/null || true)"
-if [[ "$version" != 0.2* ]]; then
+if help="$(carve import --help 2>/dev/null)" \
+  && [[ "$help" == *'Usage: carve import '* && "$help" == *'--from'* ]]; then
+  :
+else
   if [[ -n "${CARVE_REQUIRE_CLI:-}" ]]; then
-    echo "CARVE_REQUIRE_CLI is set but 'carve --version' gave '${version}'" >&2
+    echo "CARVE_REQUIRE_CLI is set but 'carve import --help' does not advertise Carve 0.2 import --from" >&2
     exit 1
   fi
   echo "SKIP: no Carve 0.2 CLI on PATH"
@@ -38,4 +40,4 @@ LUA
 nvim --headless --clean --cmd "set runtimepath^=${HERE}" -c "luafile ${WORK}/test.lua" -c 'qa!' 2>&1 | tee "${WORK}/out"
 grep -q 'cli import ok' "${WORK}/out"
 echo
-echo "cli tests ok (${version})"
+echo "cli tests ok"
