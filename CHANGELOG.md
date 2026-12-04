@@ -8,7 +8,7 @@ Releases before 0.1.6 are described on the
 
 ## [Unreleased]
 
-## [0.2.0] - 2026-11-27
+## [0.2.0] - 2026-12-04
 
 Classic Vim highlighting, the Neovim parser and `:CarveImport` follow Carve 0.2.
 

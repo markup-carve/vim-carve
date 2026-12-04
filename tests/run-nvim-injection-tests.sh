@@ -22,9 +22,9 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
 if [[ -z "$upstream" ]]; then
-  rev="$(sed -n "s/.*install_revision = '\([0-9a-f]\{40\}\)'.*/\1/p" "$root/lua/carve/init.lua" | head -n1)"
+  rev="$(sed -n "s/.*install_revision = '\([^']\{1,\}\)'.*/\1/p" "$root/lua/carve/init.lua" | head -n1)"
   if [[ -z "$rev" ]]; then
-    echo "Could not extract a pinned rev from lua/carve/init.lua's install_revision" >&2
+    echo "Could not extract a pinned release from lua/carve/init.lua's install_revision" >&2
     exit 1
   fi
   git clone --quiet https://github.com/markup-carve/tree-sitter-carve "$work/ts"

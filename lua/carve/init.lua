@@ -29,11 +29,11 @@ local DEFAULTS = {
   -- URL used by the nvim-treesitter parser config for :TSInstall carve.
   install_url = 'https://github.com/markup-carve/tree-sitter-carve',
   -- Revision to install from. Pinned, not 'main': the bundled queries under
-  -- queries/carve/*.scm are a copy of tree-sitter-carve at this exact commit
+  -- queries/carve/*.scm are a copy of tree-sitter-carve at this release tag
   -- (see README, "Bundled queries"), so an unpinned branch could compile a
   -- grammar newer or older than the queries and silently miss captures.
   -- Bump this alongside every query re-copy so the two stay paired.
-  install_revision = '17ba058a3792306600cd2652eb2e5df5e81effb3',
+  install_revision = '0.2.0',
   -- The grammar's directory inside the tree-sitter-carve repo; nil is the root.
   install_location = nil,
   -- Map the `carve` filetype to the `carve` language.

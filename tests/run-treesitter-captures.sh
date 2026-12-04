@@ -3,7 +3,7 @@
 #
 # Every other check here is satisfied by a pin that is simply wrong: the query
 # files are present, they match upstream byte for byte (tools/check-query-drift.sh
-# compares against the same pinned commit), and the Vim syntax assertions read
+# compares against the same pinned release), and the Vim syntax assertions read
 # syntax/carve.vim, which the tree-sitter half never touches. So a stale
 # install_revision - the grammar Neovim users actually compile - was the one
 # thing nothing could notice.
@@ -27,9 +27,9 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
 if [[ -z "$upstream" ]]; then
-  rev="$(sed -n "s/.*install_revision = '\([0-9a-f]\{40\}\)'.*/\1/p" "$root/lua/carve/init.lua" | head -n1)"
+  rev="$(sed -n "s/.*install_revision = '\([^']\{1,\}\)'.*/\1/p" "$root/lua/carve/init.lua" | head -n1)"
   if [[ -z "$rev" ]]; then
-    echo "Could not extract a pinned rev from lua/carve/init.lua's install_revision" >&2
+    echo "Could not extract a pinned release from lua/carve/init.lua's install_revision" >&2
     exit 1
   fi
   git clone --quiet https://github.com/markup-carve/tree-sitter-carve "$work/ts"
