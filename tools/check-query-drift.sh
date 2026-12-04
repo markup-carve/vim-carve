@@ -11,7 +11,7 @@
 #
 # Comparing against tree-sitter-carve's `main` meant comparing against a
 # moving target: the queries could pass today and drift tomorrow with
-# nothing here changing. Compare against the same commit lua/carve/init.lua's
+# nothing here changing. Compare against the release tag lua/carve/init.lua's
 # install_revision pins instead - the two are bumped together, so a green
 # result here means the queries actually match the grammar users install.
 #
@@ -25,9 +25,9 @@ root="$(dirname "$here")"
 upstream="${CARVE_TREE_SITTER_DIR:-}"
 
 if [[ -z "$upstream" ]]; then
-  rev="$(sed -n "s/.*install_revision = '\([0-9a-f]\{40\}\)'.*/\1/p" "$root/lua/carve/init.lua" | head -n1)"
+  rev="$(sed -n "s/.*install_revision = '\([^']\{1,\}\)'.*/\1/p" "$root/lua/carve/init.lua" | head -n1)"
   if [[ -z "$rev" ]]; then
-    echo "Could not extract a pinned rev from lua/carve/init.lua's install_revision" >&2
+    echo "Could not extract a pinned release from lua/carve/init.lua's install_revision" >&2
     exit 1
   fi
   work="$(mktemp -d)"

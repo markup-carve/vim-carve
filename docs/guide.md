@@ -173,8 +173,8 @@ config from it instead of calling `setup()`.
 ## Exporting to Markdown, HTML or PDF (Neovim)
 
 Export comes from carve-lsp, so it needs the language server set up as above.
-Classic Vim and a Neovim without the server have no export. carve-lsp after
-0.1.15 offers three source actions on a `.crv` buffer:
+Classic Vim and a Neovim without the server have no export. carve-lsp offers
+three source actions on a `.crv` buffer:
 
 | Action | Writes |
 | ------ | ------ |
@@ -186,9 +186,6 @@ Pick one with `:lua vim.lsp.buf.code_action()` (mapped to `gra` from Neovim
 0.11). The Markdown and HTML exports are applied as an edit to a new buffer
 while the `.crv` buffer stays current, so switch to the new buffer before `:w`
 or write both with `:wall`.
-
-With the carve-lsp `main` server for Carve 0.2, **Export as Markdown** fails
-with "writer not available yet" until carve-js registers a Markdown writer.
 
 **Export as PDF** is run by the server, which writes the file itself. It uses
 `crv2pdf` from [carve-pdf](https://github.com/markup-carve/carve-pdf) when that
@@ -297,14 +294,14 @@ Two deliberate deltas in `injections.scm`, both backed by `plugin/carve.lua`:
 Both are recorded in `tools/query-deltas/injections.scm.diff`, and the drift
 check requires the file to differ from upstream by exactly that.
 
-`install_revision` (below) is pinned to the exact tree-sitter-carve commit
+`install_revision` (below) is pinned to the tree-sitter-carve release tag
 these were copied from, so `:TSInstall carve` compiles a grammar that matches
 them. Bump both together whenever the queries are re-copied - an unpinned
 `main` would let the compiled grammar and the bundled queries drift apart
 silently.
 
 Four checks keep that honest. `tools/check-query-drift.sh` proves the copies
-still match tree-sitter-carve at the pinned commit, and
+still match tree-sitter-carve at the pinned release, and
 `tests/run-treesitter-captures.sh` reads what those queries actually capture
 from that grammar - the only check here that can notice a pin left behind, since
 a stale one matches its own queries perfectly. `tests/run-nvim-injection-tests.sh`
@@ -336,18 +333,14 @@ source change; these are the ones the highlighting shows:
 - `:CarveImport` runs `carve import --from FORMAT FILE`; 0.1's
   `carve migrate` is gone.
 
-`:CarveImport` needs a Carve 0.2 `carve` CLI. Until 0.2 is released, build it
-from the carve-js `main` branch:
+`:CarveImport` needs a Carve 0.2 `carve` CLI:
 
 ```sh
-git clone https://github.com/markup-carve/carve-js
-cd carve-js && npm ci && npm run build
-ln -s "$PWD/dist/cli.js" ~/.local/bin/carve
+npm i -g @markup-carve/carve@^0.2
 ```
 
-The language server for 0.2 is the carve-lsp `main` branch. Its *Export as
-Markdown* action fails with "writer not available yet" until carve-js
-registers a Markdown writer.
+The language server for 0.2 is carve-lsp 0.2
+(`npm i -g @markup-carve/carve-lsp@^0.2`).
 
 ## Configuration
 
@@ -377,7 +370,7 @@ let g:carve_fenced_languages = ['bash=sh', 'diff', 'javascript',
 |---------------------|---------------------------------------------|------------------------------------------------------|
 | `parser_path`       | `nil`                                       | Register a pre-compiled parser directly.              |
 | `install_url`       | tree-sitter-carve repo                      | URL for `:TSInstall carve`.                           |
-| `install_revision`  | the commit in `lua/carve/init.lua`          | Revision to install, pinned to the bundled queries.   |
+| `install_revision`  | the release tag in `lua/carve/init.lua`     | Revision to install, pinned to the bundled queries.   |
 | `install_location`  | `nil` (the repository root)                 | The grammar's directory in the tree-sitter-carve repo. |
 | `register_filetype` | `true`                                      | Map `carve` filetype to `carve` lang.                 |
 
