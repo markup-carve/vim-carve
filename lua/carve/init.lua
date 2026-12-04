@@ -33,7 +33,7 @@ local DEFAULTS = {
   -- (see README, "Bundled queries"), so an unpinned branch could compile a
   -- grammar newer or older than the queries and silently miss captures.
   -- Bump this alongside every query re-copy so the two stay paired.
-  install_revision = '333ae69c00b47ee0c071e9bd444ce2cec906314c',
+  install_revision = '17ba058a3792306600cd2652eb2e5df5e81effb3',
   -- The grammar's directory inside the tree-sitter-carve repo; nil is the root.
   install_location = nil,
   -- Map the `carve` filetype to the `carve` language.

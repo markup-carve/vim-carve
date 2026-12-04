@@ -403,8 +403,11 @@ syntax match carveSpan /\[[^]]*\]{[^}]*}/ contains=carveAttrClass,carveAttrId,ca
 syntax match carveInlineAttr /{\%([#.][^}]*\|:\%([[:alnum:]]\{1,8}\%(-[[:alnum:]]\{1,8}\)*\)\=\%([ \t][^}]*\)\=\)}/
       \ contains=carveAttrId,carveAttrClass,carveAttrKey,carveAttrLang
 
-" Extension inline: :type[content]{attrs}
-syntax match carveExtInline /:[[:alnum:]_-]\+\[[^]]*\]/
+" Extension inline: :type[content]{attrs}. The name ends in a letter or digit,
+" and no extension starts behind a letter, a digit or an unescaped colon, so
+" `config:items[0]`, `std::vec[0]` and `:a-[x]` are text (C2-I-094, C2-I-129).
+let s:ext_name = '\%([[:alpha:]]\|[[:alpha:]_][[:alnum:]_-]*[[:alnum:]]\)'
+execute 'syntax match carveExtInline /\%([[:alnum:]]\|\%(^\|[^\\]\):\)\@<!:' . s:ext_name . '\[[^]]*\]/'
 
 " Citations: [@key, loc; -@key2] and [+@key] -- no (url)/[ref]/{attr} tail.
 " Highlights the entire bracket as a citation, with the @key sub-match.
@@ -525,8 +528,17 @@ let s:snip_parts = '\%([^{}#"'']\|"\%(\\.\|[^"\\]\)*"\|''\%(\\.\|[^''\\]\)*''\)*
 let s:snippet_def = '{\$[A-Za-z0-9_][A-Za-z0-9_-]*\%( \+' . s:snip_parts . '\)\=}\%({' . s:snip_parts . '}\)*:\ze .*[^ \t]'
 execute 'syntax match carveSnippetDef /^' . s:snippet_def . '/'
       \ . ' contains=carveSnippetName,carveAttrClass,carveAttrKey,carveAttrLang'
+" A leaf extension line `::name[label]{attrs}` (C2-B-238) is a one-line block;
+" as a lazy line of an open paragraph it is text.
+" The label nests brackets two deep and skips an escaped character.
+let s:leaf_flat = '\%(\\.\|[^][\\]\)'
+let s:leaf_nest = '\%(' . s:leaf_flat . '\|\[' . s:leaf_flat . '*\]\)'
+let s:leaf_label = '\%(' . s:leaf_flat . '\|\[' . s:leaf_nest . '*\]\)*'
+let s:leaf_ext = '::' . s:ext_name . '\[' . s:leaf_label . '\]\%({[^}]*}\)*\s*$'
+execute 'syntax match carveLeafExt /^\s*' . s:leaf_ext . '/ contains=carveLeafExtName,carveInlineAttr'
+execute 'syntax match carveLeafExtName /::\zs' . s:ext_name . '\ze\[/ contained'
 let s:para_skip = '\%(' . s:interrupt('') . '\|' . s:opener('') . '\|' . s:marker_line
-      \ . '\|\^ \+\S\|: \+\S\|+.*|\s*$\|!\[\|\$\$`\|' . s:snippet_def
+      \ . '\|\^ \+\S\|: \+\S\|+.*|\s*$\|!\[\|\$\$`\|' . s:snippet_def . '\|' . s:leaf_ext
       \ . '\|{{ \+\$[A-Za-z0-9_][A-Za-z0-9_-]* \+}}\s*$\)'
 execute 'syntax region carveParagraph start=/^\%(' . s:para_skip . '\)\@!\ze\S/'
       \ . ' end=/^\ze\%(\s*$\|' . s:interrupt('[ \t]*') . '\)/'
@@ -828,6 +840,8 @@ highlight default link carveCrossRef       Underlined
 highlight default link carveUrl            Underlined
 highlight default link carveSpan           Normal
 highlight default link carveExtInline      Function
+highlight default link carveLeafExt         Delimiter
+highlight default link carveLeafExtName     Function
 
 highlight default link carveFootRef        Identifier
 highlight default link carveFootInline     Identifier
