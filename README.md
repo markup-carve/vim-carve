@@ -25,7 +25,3 @@ Open a `.crv` file. For optional Neovim setup, follow the [guide](docs/guide.md#
 - [Carve documentation](https://markup-carve.github.io/carve/)
 - [Setup and full guide](docs/guide.md)
 - [Documentation index](docs/README.md)
-
-## License
-
-[MIT](LICENSE)
