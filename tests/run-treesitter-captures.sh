@@ -148,10 +148,10 @@ run_case 'control: a tag outside a directive is still a tag' \
 # quoted item's `+` at its content column as a marker (#584). The old pin fails
 # the second row: it parsed that `+` as paragraph text.
 #
-# Carve 0.2 makes the lone `+` text (U-014 to U-017), so both rows now assert
-# that nothing colors it.
-run_case 'the continuation marker is text in 0.2' \
-  $'- a\n+\n> q\n' 1 0 - -
+# C2-B-240 now makes a column-zero `+` attach here; quoted `+` below
+# remains text at this content column.
+run_case 'the column-zero continuation marker is colored' \
+  $'- a\n+\n> q\n' 1 0 punctuation.special -
 run_case 'a quoted item does not attach the block after its +' \
   $'> - > a\n>   +\n>   b\n' 1 4 - -
 

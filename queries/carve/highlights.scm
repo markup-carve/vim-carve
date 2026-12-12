@@ -149,6 +149,9 @@
   (list_marker_upper_roman_paren)
 ] @markup.list
 
+; A `+` that attaches the next block to a list item or quote (C2-B-059).
+(list_continuation_marker) @punctuation.special
+
 (list_marker_task
   (unchecked)) @markup.list.unchecked
 
@@ -172,6 +175,10 @@
   (em_dash)
   (quotation_marks)
 ] @string.special
+
+; Only a complete C2-I-115 arrow or C2-I-117 sign is smart punctuation.
+([(operator_run) (braced_operator_run)] @string.special
+  (#match? @string.special "^[<]---[>]$|^[<]--[>]$|^[<]---$|^[<]--$|^---[>]$|^--[>]$|^[<][=][=][=][>]$|^[<][=][=][>]$|^[<][=][=][=]$|^[<][=][=]$|^[=][=][=][>]$|^[=][=][>]$|^![=]$|^[<][=]$|^[>][=]$"))
 
 (list_item
   (term) @type.definition)

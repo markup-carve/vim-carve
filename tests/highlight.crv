@@ -1077,14 +1077,12 @@ a --> b ==> c => d (C) (c)
 %%                   ^^^ (none)
 %%                       ^^^ (none)
 
-%% `->`, `<-` and `<->` stay text, and an arrow needs its exact hyphen run:
-%% `a<---b` is `<` and an em dash (carve#4815). (tm) still converts.
+%% `->`, `<-` and `<->` stay text. `a<---b` is a long left arrow.
 x->y a<-b <-> a<---b (tm)
 %% ^^ (none)
 %%      ^^ (none)
 %%          ^^^ (none)
-%%               ^ (none)
-%%                ^^^ carveTypography
+%%               ^^^^ carveTypography
 %%                     ^^^^ carveTypography
 
 %% `%%` opens a comment after a space only.
@@ -1322,3 +1320,23 @@ An escaped \::b[y] colon.
 %%   ^^^^ carveAdmonition
 x
 :::
+
+%% Complete operator runs from C2-I-115 and C2-I-117.
+a <--> b <---> c <==> d <===> e
+%%  ^^^^ carveTypography
+%%         ^^^^^ carveTypography
+%%                 ^^^^ carveTypography
+%%                        ^^^^^ carveTypography
+
+a <-> b <=> c ----> d <==== e !== f >>= g
+%%  ^^^ (none)
+%%        ^^^ (none)
+%%              ^^^^^ (none)
+%%                      ^^^^^ (none)
+%%                              ^^^ (none)
+%%                                    ^^^ (none)
+
+a -<= b >=- c ->= d
+%%   ^^ carveTypography
+%%        ^^ carveTypography
+%%               ^^ carveTypography
