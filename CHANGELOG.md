@@ -10,8 +10,8 @@ Releases before 0.1.6 are described on the
 
 ## [0.2.1] - 2026-12-12
 
-- Classic Vim colors the twelve complete arrow runs and exact comparison signs, leaving rejected long shafts and compound signs as text.
-- The Neovim parser pin and bundled query move to the merged tree-sitter Carve 0.2.1 grammar. Reinstall the parser with `:TSInstall carve`.
+- Classic Vim colors the twelve complete arrow runs and exact comparison signs, leaving rejected long shafts and compound signs as text (#119).
+- The Neovim parser pin and bundled query move to the merged tree-sitter Carve 0.2.1 grammar. Reinstall the parser with `:TSInstall carve` (#119).
 
 **Full Changelog**: https://github.com/markup-carve/vim-carve/compare/0.2.0...0.2.1
 
