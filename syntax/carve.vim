@@ -483,10 +483,14 @@ syntax match carveSnippetName /\$[A-Za-z0-9_][A-Za-z0-9_-]*/ contained
 " + or -, so :+1:/:-1: match but :_x: stays literal).
 syntax match carveSymbol  /\%(^\|\s\|[([]\)\zs:[[:alnum:]+-][[:alnum:]_+-]*:/
 
-" Smart typography.
-" Longest first. An arrow needs its exact hyphen run (`a--->b` is a dash);
-" `=>`, `->`, `<-`, `<->`, `(c)` and `(r)` stay text (carve#4815, #4808).
-syntax match carveTypography /{--}\|<-->\|<--\%(-\)\@!\|\%(-\)\@<!-->\|<=>\|<==\|==>\|---\|--\|\.\.\.\|<=\|>=\|!=\|+-\|(tm)/
+" Smart typography. The arrow match owns its complete sign run (C2-I-115).
+" A comparison is exact among < > = !, while adjacent hyphens are allowed
+" (C2-I-117). The run boundaries keep a rejected long shaft as text.
+syntax match carveTypography /\%([<>=!-]\)\@<!\%(<--->\|<-->\|<---\|<--\|--->\|-->\|<===>\|<==>\|<===\|<==\|===>\|==>\)\%([<>=!-]\)\@!/
+syntax match carveTypography /\%([<>=!]\)\@<!\%(!=\|<=\|>=\)\%([<>=!]\)\@!/
+syntax match carveTypography /{--}\|\.\.\.\|\%(+\)\@<!+-\%([+-]\)\@!\|(tm)/
+" Hyphen runs are dashes only when they are not attached to an angle bracket.
+syntax match carveTypography /\%(<\)\@<!\%(-\)\@<!-\{2,}\%([->]\)\@!/
 
 " CriticMarkup: {+ins+} {-del-} {#comment#}
 syntax region carveCriticIns matchgroup=carveCriticDelim start=/{+/ end=/+}/ oneline keepend
