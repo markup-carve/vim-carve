@@ -76,9 +76,9 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
-      - name: Install the Carve 0.2.0 CLI
+      - name: Install the Carve 0.2.1 CLI
         run: |
-          npm install --prefix "$RUNNER_TEMP/carve-cli" --ignore-scripts @markup-carve/carve@0.2.0
+          npm install --prefix "$RUNNER_TEMP/carve-cli" --ignore-scripts @markup-carve/carve@0.2.1
           echo "$RUNNER_TEMP/carve-cli/node_modules/.bin" >> "$GITHUB_PATH"
       - name: CarveImport converts through the Carve 0.2 CLI
         env:
