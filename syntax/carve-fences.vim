@@ -137,7 +137,8 @@ syntax sync minlines=50
 " It has to stay on the OPENER LINE: reachable from the payload it would colour
 " a quoted string in the code as a fence title. Its pattern is anchored behind
 " a delimiter run, so it stays put even where something reaches it anyway.
-syntax match carveCodeInfo /\%(^\s*`\{3,}\)\@<=[^`].*$/ contained
+" Reject payload positions in constant time before checking the full opener.
+syntax match carveCodeInfo /`\@1<=\%(^\s*`\{3,}\)\@<=[^`].*$/ contained
       \ contains=carveCodeLang,carveRawFormat,carveCodeTitle,carveCodeLabel,carveOpenerAttr
 syntax match carveCodeLang   /[[:alnum:]_+\/-]\+/ contained
 syntax match carveRawFormat  /=\zs[[:alnum:]_+\/-]\+/ contained

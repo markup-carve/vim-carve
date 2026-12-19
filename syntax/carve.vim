@@ -231,7 +231,8 @@ execute 'syntax region carveNestedDiv contained transparent matchgroup=carveDivF
       \ . ' start=/^\s*\z(:\{3,}\)\ze\%([[:alnum:]_ -]\|\s*$\)/' . s:div_end . s:div_body
       \ . ' containedin=carveFigureGroup,carveNestedDiv'
 " Keep the opener tail available to the usual title, label and attribute rules.
-syntax match carveDivFence /\%(^\s*:\{3,}\)\@<=[^:].*$/ contained
+" Check the adjacent colon first to avoid rescanning long body lines.
+syntax match carveDivFence /:\@1<=\%(^\s*:\{3,}\)\@<=[^:].*$/ contained
       \ containedin=carveNestedDiv,carveFigureGroup
       \ contains=carveAdmonition,carveDivTitle,carveDivLabel,carveOpenerAttr
 
