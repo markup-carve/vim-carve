@@ -1,0 +1,216 @@
+" Loaded by carve.vim after the inline rules so block openers win ties.
+" Fenced code blocks: ```lang "Header" [Label] (a `~~~` run is text, U-116)
+"
+" The start match is the delimiter run alone, under matchgroup=carveCodeFence,
+" so the rest of the opener line is region content that carveCodeInfo can
+" colour. `\z(` / `\z1` is the code fence closer rule: the same character, at
+" least as long as the opener, so a ``` line inside a ```` fence
+" is payload.
+" An info string that holds a backtick opens no fence (C2-B-118).
+syntax region carveCodeBlock
+      \ matchgroup=carveCodeFence start=/^\s*\z(`\{3,}\)\%([^`]*`\)\@!/
+      \ end=/^\s*\z1`*\s*$/ keepend
+      \ contains=carveCodeInfo,carveCodeBody
+      \ nextgroup=carveCaption skipnl
+
+" The PAYLOAD is a transparent region from the second line on, so the opener
+" groups (carveCodeInfo and what it holds) reach only the opener line: a
+" fence-shaped line inside a longer fence is payload (C2-B-109). `keepend` on
+" the fence region ends it at the closer.
+syntax region carveCodeBody start=/^/ end=/\%$/ contained transparent contains=@NoSpell
+
+" A fence whose language has a Vim syntax file gets that syntax in its body,
+" in the style of vim-markdown's g:markdown_fenced_languages. Each entry is a
+" fence tag, or `tag=syntax` when the two differ. Set the list to [] to embed
+" nothing. Every entry costs a syntax file load per buffer, hence a short
+" default.
+let s:fenced_default = [
+      \ 'bash=sh', 'diff', 'javascript', 'js=javascript', 'json', 'php',
+      \ 'py=python', 'python', 'sh', 'ts=typescript', 'typescript', 'yaml',
+      \ 'yml=yaml']
+" php.vim's top level is HTML and its code lives in a `<?php` region, so a fence
+" body without the opener would read as HTML; its own top cluster takes the code.
+let s:fenced_extra = {'php': ',@phpClTop'}
+let s:fenced_included = {}
+for s:entry in get(g:, 'carve_fenced_languages', s:fenced_default)
+  let s:tag = matchstr(s:entry, '^[^=]*')
+  let s:lang = matchstr(s:entry, '[^=]*$')
+  " A carve fence cannot include this file into itself.
+  if s:lang ==# 'carve' || s:lang !~# '^\w\+$'
+    continue
+  endif
+  if !has_key(s:fenced_included, s:lang)
+    let s:fenced_included[s:lang] = 0
+    if !empty(globpath(&runtimepath, 'syntax/' . s:lang . '.vim', 0, 1))
+      let s:isk = &l:iskeyword
+      unlet! b:current_syntax
+      try
+        execute 'syntax include @carveFenced_' . s:lang . ' syntax/' . s:lang . '.vim'
+        let s:fenced_included[s:lang] = 1
+      catch
+      endtry
+      unlet! b:current_syntax
+      " An included file may leave these switched (typescript.vim sets
+      " 'iskeyword', sh.vim the syntax iskeyword).
+      let &l:iskeyword = s:isk
+      syntax iskeyword clear
+      syntax case match
+      syntax spell toplevel
+    endif
+  endif
+  if !s:fenced_included[s:lang]
+    continue
+  endif
+  let s:pat = escape(s:tag, '\/.*$^~[]')
+  for [s:run, s:more] in [['`\{3,}', '`*']]
+    execute 'syntax region carveCodeBlock_' . s:lang
+          \ . ' matchgroup=carveCodeFence'
+          \ . ' start=/^\s*\z(' . s:run . '\)\%([^`]*`\)\@!\ze \=' . s:pat . '\%(\s\|{\|$\)/'
+          \ . ' end=/^\s*\z1' . s:more . '\s*$/ keepend'
+          \ . ' contains=carveCodeInfo,carveCodeBody_' . s:lang
+          \ . ' nextgroup=carveCaption skipnl'
+  endfor
+  execute 'syntax region carveCodeBody_' . s:lang
+        \ . ' start=/^/ end=/\%$/ contained transparent'
+        \ . ' contains=@carveFenced_' . s:lang . get(s:fenced_extra, s:lang, '') . ',@NoSpell'
+endfor
+unlet! s:entry s:tag s:lang s:pat s:run s:more s:isk
+
+" An included region with extend overrides even a keepend on its host.
+" Vim has no switch for this on :syntax include. Shadow those regions
+" with the same contained rule minus extend. Later definitions win a tie.
+" Discover group names once per language set. Listing all the keywords in
+" a large language like PHP on every buffer load is expensive.
+let s:injection_groups = get(s:, 'injection_groups', {})
+" Listing order follows highlight IDs, which can differ from definition
+" order. Keep specializations above their generic comment rules.
+function! s:InjectionRules(listing) abort
+  let rules = {}
+  let group = ''
+  for line in split(a:listing, "\n")
+    if line =~# '^\S'
+      let group = matchstr(line, '^\w\+\ze\s\+xxx ')
+    endif
+    if empty(group) || (stridx(line, ' extend ') < 0 && index(s:specializations, group) < 0)
+      continue
+    endif
+    let rule = substitute(line, '^\%(\w\+\s\+xxx\)\=\s*', '', '')
+    if rule =~# '^\%(matchgroup=\S\+ \)\=start=.*  contained '
+      if !has_key(rules, group)
+        let rules[group] = []
+      endif
+      let rule = substitute(rule, '  contained\>.*\zs extend ', ' ', '')
+      " With extend removed, let interpolation own its inner quotes.
+      if group =~# '^php\%(String\|Backtick\)'
+        let rule = substitute(rule, ' keepend ', ' ', '')
+      endif
+      call add(rules[group], rule)
+    endif
+  endfor
+  return rules
+endfunction
+
+let s:specializations = ['xmlCdata', 'xmlDocType', 'typescriptDocComment']
+      \ + ['cppString', 'cppRawString']
+      \ + map(range(3, get(g:, 'cs_raw_string_quote_count', 8)), '"csRawString" . v:val')
+
+" Avoid materializing the large keyword tables of the bundled languages.
+" For user-selected syntaxes discover additional extending groups once.
+let s:bundled = map(copy(s:fenced_default), 'matchstr(v:val, "[^=]*$")')
+let s:regions = ['phpIdentifierComplex', 'phpInterpDollarCurly1', 'phpInterpComplex',
+      \ 'phpComment', 'phpStringDouble', 'phpStringSingle', 'phpBacktick', 'phpHereDoc',
+      \ 'phpNowDoc', 'typescriptString', 'typescriptRegexpCharClass', 'typescriptRegexpString',
+      \ 'typescriptComment', 'xmlComment'] + s:specializations
+
+function! s:BoundInjections(languages) abort
+  if empty(a:languages)
+    return
+  endif
+  let key = string([&runtimepath, sort(keys(a:languages))])
+  if empty(filter(keys(a:languages), 'index(s:bundled, v:val) < 0'))
+    let names = filter(copy(s:regions), 'hlexists(v:val)')
+    if empty(names)
+      return
+    endif
+  elseif has_key(s:injection_groups, key)
+    let names = s:injection_groups[key]
+    if empty(names)
+      return
+    endif
+  else
+    let names = []
+  endif
+  let rules = s:InjectionRules(execute('syntax list ' . join(names)))
+  let s:injection_groups[key] = keys(rules)
+  let general = filter(keys(rules), 'index(s:specializations, v:val) < 0')
+  for group in general + s:specializations
+    for rule in get(rules, group, [])
+      execute 'syntax region ' . group . ' ' . rule
+    endfor
+  endfor
+endfunction
+call s:BoundInjections(s:fenced_included)
+
+syntax match carveCsvField /[^,]\+/ contained
+syntax match carveTsvField /[^\t]\+/ contained
+syntax match carveCsvSeparator /,/ contained
+syntax match carveTsvSeparator /\t/ contained
+syntax region carveCsvString start=/\%(^\|,\)\@<="/ skip=/""/ end=/"/ contained
+syntax region carveTsvString start=/\%(^\|\t\)\@<="/ skip=/""/ end=/"/ contained
+for [s:tag, s:items] in [['csv', 'carveCsvField,carveCsvSeparator,carveCsvString'],
+      \ ['tsv', 'carveTsvField,carveTsvSeparator,carveTsvString']]
+  for [s:run, s:more] in [['`\{3,}', '`*']]
+    execute 'syntax region carveCodeBlock_' . s:tag
+          \ . ' matchgroup=carveCodeFence'
+          \ . ' start=/^\s*\z(' . s:run . '\)\%([^`]*`\)\@!\ze \=' . s:tag . '\%(\s\|{\|$\)/'
+          \ . ' end=/^\s*\z1' . s:more . '\s*$/ keepend'
+          \ . ' contains=carveCodeInfo,carveCodeBody_' . s:tag
+          \ . ' nextgroup=carveCaption skipnl'
+  endfor
+  execute 'syntax region carveCodeBody_' . s:tag
+        \ . ' start=/^/ end=/\%$/ contained transparent contains=' . s:items . ',@NoSpell'
+endfor
+unlet! s:tag s:items s:run s:more
+syntax sync minlines=50
+
+" The info string after the opening delimiter. Defined after the included
+" languages so it wins the tie at the start of the opener's info string.
+"
+" It has to stay on the OPENER LINE: reachable from the payload it would colour
+" a quoted string in the code as a fence title. Its pattern is anchored behind
+" a delimiter run, so it stays put even where something reaches it anyway.
+" Reject payload positions in constant time before checking the full opener.
+syntax match carveCodeInfo /`\@1<=\%(^\s*`\{3,}\)\@<=[^`].*$/ contained
+      \ contains=carveCodeLang,carveRawFormat,carveCodeTitle,carveCodeLabel,carveOpenerAttr
+syntax match carveCodeLang   /[[:alnum:]_+\/-]\+/ contained
+syntax match carveRawFormat  /=\zs[[:alnum:]_+\/-]\+/ contained
+syntax match carveCodeTitle  /"\%([^"\\]\|\\.\)*"/ contained
+syntax match carveCodeLabel  /\[[^]]*\]/ contained
+
+" A RAW PASSTHROUGH BLOCK (spec PART 9 S11): a code fence whose info string is
+" `=FORMAT`. The payload is handed to that format untouched, so it is not Carve
+" and carries no inline groups - the same treatment carveCodeBlock gives a code
+" payload, under a name of its own because the two are different constructs.
+" Defined after carveCodeBlock, whose start pattern also matches this line.
+syntax region carveRawBlock
+      \ matchgroup=carveCodeFence
+      \ start=/^\s*\z(`\{3,}\)\ze\s*=[[:alnum:]_+\/-]\+\s*$/
+      \ end=/^\s*\z1`*\s*$/ keepend contains=carveCodeInfo,carveCodeBody
+
+" Display math as a fenced block: ```math
+syntax region carveMathBlock
+      \ matchgroup=carveCodeFence start=/^\s*\z(`\{3,}\)\zemath\s*$/
+      \ end=/^\s*\z1`*\s*$/ keepend contains=carveCodeInfo,carveCodeBody
+      \ nextgroup=carveCaption skipnl
+
+" A fence inside a quote. Its body stays code, and it closes on a fence line
+" at the same quote depth, or where that quote ends.
+for [s:run, s:more] in [['`\{3,}', '`*'], ['\~\{3,}', '\~*']]
+  execute 'syntax region carveQuotedCodeBlock matchgroup=carveCodeFence'
+        \ . ' start=/^\z([ \t]*>\%( [ \t]*>\)*\) [ \t]*\z(' . s:run . '\).*$/'
+        \ . ' end=/^\z1\%( [ \t]*\)\=\z2' . s:more . '\s*$/'
+        \ . ' end=/^\%(\z1\%( \|$\)\)\@!/'
+        \ . ' keepend contains=carveQuotePrefix,@NoSpell'
+endfor
+unlet! s:run s:more
+syntax match carveQuotePrefix /^[ \t]*>\%( [ \t]*>\)*\%( \|$\)/ contained
