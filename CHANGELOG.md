@@ -14,6 +14,8 @@ Releases before 0.1.6 are described on the
 
 - A fence-shaped line inside a longer code fence stays payload instead of taking the opener colors (#122, #124).
 - An info string with a backtick, or a language behind two spaces, no longer opens a fenced language (#122).
+- Inside a figure, a nested div or a code fence keeps its own closing fence, so the figure still closes and its caption is highlighted (#129).
+- An unfinished string in a fenced language such as PHP no longer runs past the closing fence into the Carve text below (#129).
 
 ### Improvements
 
