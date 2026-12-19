@@ -237,6 +237,9 @@ syntax match carveDivFence /:\@1<=\%(^\s*:\{3,}\)\@<=[^:].*$/ contained
 execute 'syntax region carveFigureGroup matchgroup=carveFigureGroupFence'
       \ . ' start=/^\s*\z(:\{3,}\)\%( *figure\s*$\|\ze *figure *' . s:attr_run . '\s*$\)/'
       \ . s:div_end . s:div_body . ' nextgroup=carveCaption skipnl'
+" Unclosed display math cannot cross a block interruption.
+syntax region carveMathDisplay contained containedin=carveFigureGroup,carveNestedDiv
+      \ matchgroup=carveMathDelim start=/\$\$`/ end=/`/ end=/^\ze\s*:\{3,}/ keepend contains=@NoSpell
 unlet s:div_body s:div_end
 
 " ---------------------------------------------------------------------------
@@ -571,9 +574,11 @@ for s:n in s:item_cols
         \ . ' transparent contains=TOP,carveParagraph,carveSnippetDef,' . join(map(range(0, s:n), '"carveListItem" . v:val'), ',')
   " A list owns indented fences inside a figure. Its unindented boundary
   " returns control to the enclosing div, just as for an ordinary item.
-  execute 'syntax region carveFigureItem' . s:n . ' contained transparent'
+  execute 'syntax region carveFigureItem' . s:n . ' contained transparent keepend'
         \ . ' containedin=carveFigureGroup,carveNestedDiv'
-        \ . ' start=/^\ze' . s:in . s:marker . ' \+\S/ end=/' . s:end . '/'
+        \ . ' start=/^\ze' . s:in . s:marker . ' \+\S/'
+        \ . ' end=/^\ze \{0,' . s:n . '}\%(:\{3,}\|`\{3,}\)/'
+        \ . ' end=/^\s*\n\ze \{0,' . s:n . '}\S/'
         \ . ' contains=TOP,carveFigureGroup,carveParagraph,carveSnippetDef,@carveListItems'
 endfor
 

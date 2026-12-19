@@ -99,19 +99,47 @@ function! s:InjectionRules(listing) abort
       if !has_key(rules, group)
         let rules[group] = []
       endif
-      call add(rules[group], substitute(rule, '  contained\>.*\zs extend ', ' ', ''))
+      let rule = substitute(rule, '  contained\>.*\zs extend ', ' ', '')
+      " With extend removed, let interpolation own its inner quotes.
+      if group =~# '^php\%(String\|Backtick\)'
+        let rule = substitute(rule, ' keepend ', ' ', '')
+      endif
+      call add(rules[group], rule)
     endif
   endfor
   return rules
 endfunction
 
 let s:specializations = ['xmlCdata', 'xmlDocType', 'typescriptDocComment']
+      \ + ['cppString', 'cppRawString']
+      \ + map(range(3, get(g:, 'cs_raw_string_quote_count', 8)), '"csRawString" . v:val')
+
+" Avoid materializing the large keyword tables of the bundled languages.
+" For user-selected syntaxes discover additional extending groups once.
+let s:bundled = map(copy(s:fenced_default), 'matchstr(v:val, "[^=]*$")')
+let s:regions = ['phpIdentifierComplex', 'phpInterpDollarCurly1', 'phpInterpComplex',
+      \ 'phpComment', 'phpStringDouble', 'phpStringSingle', 'phpBacktick', 'phpHereDoc',
+      \ 'phpNowDoc', 'typescriptString', 'typescriptRegexpCharClass', 'typescriptRegexpString',
+      \ 'typescriptComment', 'xmlComment'] + s:specializations
+
 function! s:BoundInjections(languages) abort
   if empty(a:languages)
     return
   endif
   let key = string([&runtimepath, sort(keys(a:languages))])
-  let names = get(s:injection_groups, key, [])
+  if empty(filter(keys(a:languages), 'index(s:bundled, v:val) < 0'))
+    let names = filter(copy(s:regions), 'hlexists(v:val)')
+    if empty(names)
+      return
+    endif
+  elseif has_key(s:injection_groups, key)
+    let names = s:injection_groups[key]
+    if empty(names)
+      return
+    endif
+  else
+    let names = []
+  endif
   let rules = s:InjectionRules(execute('syntax list ' . join(names)))
   let s:injection_groups[key] = keys(rules)
   let general = filter(keys(rules), 'index(s:specializations, v:val) < 0')

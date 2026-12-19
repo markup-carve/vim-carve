@@ -47,10 +47,30 @@ for [sigil, group] in [['|', 'carveLineBlock'], ['\', 'carveLocalHardBreak'], ['
         \ {2: group, 4: 'carveDivFence', 5: 'carveFigureGroupFence', 6: 'carveCaption'})
 endfor
 
+call s:check(['::: figure', '  - item', '  :::', '^ cap'],
+      \ {3: 'carveFigureGroupFence', 4: 'carveCaption'})
+call s:check(['::: figure', '- item', '  ```text', '  payload', ':::', '^ cap'],
+      \ {5: 'carveFigureGroupFence', 6: 'carveCaption'})
+call s:check(['::: figure', '$$`unfinished', ':::', '^ cap'],
+      \ {3: 'carveFigureGroupFence', 4: 'carveCaption'})
+call s:check(['```php', 'echo "hi {$arr["key"]} bye";', '```'], {3: 'carveCodeFence'})
+call assert_equal('phpStringDouble', synIDattr(synID(2, 17, 1), 'name'))
+
 let g:carve_fenced_languages = ['xml']
 setlocal syntax=carve
 call s:check(['```xml', '<![CDATA[', 'Hello > world', ']]>', '```', '# Title'],
       \ {3: 'xmlCdata', 5: 'carveCodeFence', 6: 'carveHeading1'})
+
+let g:carve_fenced_languages = ['cpp', 'cs']
+setlocal syntax=carve
+call s:check(['```cpp', 'R"tag(hello "test" world)tag"', '```', '```cs', '"""', 'hello', '"""', '```'],
+      \ {3: 'carveCodeFence', 8: 'carveCodeFence'})
+if hlexists('cppRawString')
+  call assert_equal('cppRawString', synIDattr(synID(2, 8, 1), 'name'))
+endif
+if hlexists('csRawString3')
+  call assert_equal('csRawString3', synIDattr(synID(6, 1, 1), 'name'))
+endif
 
 if !empty(v:errors)
   call writefile(v:errors, '/dev/stderr')
