@@ -222,43 +222,25 @@ syntax match carveLocalHardBreak /^\s*:\{3,} \+\\\s*$/
 " saying which container opened.
 syntax match carveFencedQuote    /^\s*:\{3,} \+>\s*$/
 
-" A BARE `::: figure` opener - the fence, its separator, the kind word, and
-" NOTHING else - is a composite figure (PART 9 4c, markup-carve/carve#1215): one
-" figure of ordered panels, not an admonition. `\s*$` is the whole distinction;
-" `::: figure "T"` and `::: figure [g]` match nothing here and stay the generic
-" container the clause says they stay.
-"
-" A REGION rather than a match, and the region is what carries the rule that
-" GROUPS DO NOT NEST. Its `contains` omits carveFigureGroup, so a bare
-" `::: figure` anywhere inside an open group - at any depth, through a quote or
-" a list item as readily as directly - falls through to carveDivFence, which is
-" the generic reading the clause degrades it to. A plain `syntax match` cannot
-" say that: it has no notion of being inside anything, and it coloured every
-" nested opener as another group.
-"
-" `\z(` / `\z1` is the colon-fence depth rule (PART 9 12): the region closes on
-" a fence of the SAME length as the one that opened it, which is what lets
-" `::::` nest inside `:::`. `keepend` stops an inner item from carrying the
-" region past its own closer.
-"
-" The separator is a SPACE run, never a tab (grammar PART 7, MARKER SEPARATORS):
-" `:::` + TAB + `figure` opens nothing, so it is left to carveDivFence, which
-" over-colours it exactly as it does today.
-"
-" The group caption needs no rule: it is an ordinary `^ ` line below the closing
-" fence, and the region ends AT that fence, so carveCaption claims it at the top
-" level exactly as it claims every other caption.
-"
-" `TOP`, not `ALLBUT`: `ALLBUT` admits every contained group, so prose in a
-" group took the code-language group and the fenced languages, tables and
-" quotes inside it lost their own rules.
-syntax region carveFigureGroup
-      \ matchgroup=carveFigureGroupFence
-      \ start=/^\s*\z(:\{3,}\) \+figure\s*$/
-      \ end=/^\s*\z1\s*$/
-      \ keepend
-      \ contains=TOP,carveFigureGroup,carveParagraph,carveSnippetDef,@carveListItems
-      \ nextgroup=carveCaption skipnl
+" C2-B-109/125: the innermost matching div consumes the closer. Let
+" contained fences finish first, even when their payload looks like a
+" closer. TOP excludes the named groups, so nested figures are plain divs.
+let s:div_body = ' contains=TOP,carveFigureGroup,carveParagraph,carveSnippetDef,@carveListItems'
+let s:div_end = ' end=/^\s*\z1:*\s*$/'
+execute 'syntax region carveNestedDiv contained transparent matchgroup=carveDivFence'
+      \ . ' start=/^\s*\z(:\{3,}\)\ze\%([[:alnum:]_ -]\|\s*$\)/' . s:div_end . s:div_body
+      \ . ' containedin=carveFigureGroup,carveNestedDiv'
+" Keep the opener tail available to the usual title, label and attribute rules.
+syntax match carveDivFence /\%(^\s*:\{3,}\)\@<=[^:].*$/ contained
+      \ containedin=carveNestedDiv,carveFigureGroup
+      \ contains=carveAdmonition,carveDivTitle,carveDivLabel,carveOpenerAttr
+
+" A title or label makes figure a plain div. Attributes alone do not
+" (C2-B-127/255). Keep the bare kind under the fence highlight.
+execute 'syntax region carveFigureGroup matchgroup=carveFigureGroupFence'
+      \ . ' start=/^\s*\z(:\{3,}\)\%( *figure\s*$\|\ze *figure *' . s:attr_run . '\s*$\)/'
+      \ . s:div_end . s:div_body . ' nextgroup=carveCaption skipnl'
+unlet s:div_body s:div_end
 
 " ---------------------------------------------------------------------------
 " Tables: | cell | with |= headers, alignment and span markers.
