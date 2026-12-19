@@ -150,10 +150,11 @@ q
 
 :::
 
-%% `::: figure {#f}` opens a figure group (C2-B-255).
+%% A figure opener colors its attributes; the figure group region stays
+%% with the bare opener (vim-carve#125).
 
 ::: figure {#f}
-%%^^^^^^^^^^ carveFigureGroupFence
+%%    ^^^^^^ carveDivFence
 %%           ^ carveOpenerAttr
 %%            ^^ carveAttrId
 %%              ^ carveOpenerAttr
@@ -233,15 +234,12 @@ b
 :::
 
 :::figure{#f}
-%%^^^^^^^^^ carveFigureGroupFence
 %%         ^ carveOpenerAttr
 
 ![a](a.png)
 :::
-^ A caption
-%%^ carveCaption
 ::: figure {_k=v}
-%%^^^^^^^^^^ carveFigureGroupFence
+%%           ^ carveOpenerAttr
 
 ![a](a.png)
 :::
@@ -289,10 +287,24 @@ b
 %%^^^^^^^^^ (none)
 
 ::: figure {#f href=#}
-%%^^^^^^^^^^ carveFigureGroupFence
 %%           ^ carveOpenerAttr
 %%            ^^ carveAttrId
 %%                     ^ carveOpenerAttr
 
 ![a](a.png)
 :::
+%% A quoted div opener carries them too.
+
+> ::: {.warning}
+%%      ^ carveOpenerAttr
+%%       ^^^^^^^^ carveAttrClass
+> b
+> :::
+
+> > ::: note "T" {#n}
+%%        ^^^^ carveAdmonition
+%%             ^^^ carveDivTitle
+%%                 ^ carveOpenerAttr
+> > b
+> > :::
+

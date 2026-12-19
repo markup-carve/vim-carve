@@ -116,7 +116,7 @@ execute 'syntax match carveQuotedHeading /' . s:quoted . '\%(#\{1,6}\|=\{1,6}\) 
 execute 'syntax match carveQuotedListMarker /' . s:quoted . s:marker . '\ze \+\S/ contained'
 execute 'syntax match carveQuotedDefTerm /' . s:quoted . ':: \+\S.*$/ contained contains=@carveInline,@Spell'
 execute 'syntax match carveQuotedTable /' . s:quoted . '|.*|\s*$/ contained contains=carveTableSep,carveTableHeader,carveTableCellAttr,@carveInline,@Spell'
-execute 'syntax match carveQuotedDivFence /' . s:quoted . ':\{3,}.*$/ contained contains=carveAdmonition,carveDivTitle,carveDivLabel'
+execute 'syntax match carveQuotedDivFence /' . s:quoted . ':\{3,}.*$/ contained contains=carveAdmonition,carveDivTitle,carveDivLabel,carveOpenerAttr'
 syntax cluster carveQuoted contains=carveQuotedHeading,carveQuotedListMarker,carveQuotedDefTerm,carveQuotedTable,carveQuotedDivFence
 
 " ---------------------------------------------------------------------------
@@ -186,7 +186,7 @@ let s:label = '\[[^]]*\]'
 let s:tail = '\%( \+' . s:title . '\)\=\%( \+' . s:label . '\)\= *'
 let s:code_head = '^\s*`\{3,}\%([^`]*`\)\@! \=\%([#+./[:alnum:]_-]\+' . s:tail
       \ . '\|' . s:title . '\%( \+' . s:label . '\)\= *\|' . s:label . ' *\)\='
-let s:div_head = '^\s*:\{3,}\%( *[[:alnum:]_-]\+' . s:tail
+let s:div_head = '^\%([ \t]*> \)*[ \t]*:\{3,}\%( *[[:alnum:]_-]\+' . s:tail
       \ . '\| \+' . s:title . '\%( \+' . s:label . '\)\= *\| \+' . s:label . ' *\| \+\)'
 
 " ---------------------------------------------------------------------------
@@ -224,11 +224,9 @@ syntax match carveFencedQuote    /^\s*:\{3,} \+>\s*$/
 
 " A BARE `::: figure` opener - the fence, its separator, the kind word, and
 " NOTHING else - is a composite figure (PART 9 4c, markup-carve/carve#1215): one
-" figure of ordered panels, not an admonition. `\s*$` is the whole distinction,
-" after an optional run of opener attributes (C2-B-255: `::: figure {#f}`);
+" figure of ordered panels, not an admonition. `\s*$` is the whole distinction;
 " `::: figure "T"` and `::: figure [g]` match nothing here and stay the generic
-" container the clause says they stay. A glued name opens the same div
-" (C2-B-119), so `:::figure` is a group too.
+" container the clause says they stay.
 "
 " A REGION rather than a match, and the region is what carries the rule that
 " GROUPS DO NOT NEST. Its `contains` omits carveFigureGroup, so a bare
@@ -254,13 +252,13 @@ syntax match carveFencedQuote    /^\s*:\{3,} \+>\s*$/
 " `TOP`, not `ALLBUT`: `ALLBUT` admits every contained group, so prose in a
 " group took the code-language group and the fenced languages, tables and
 " quotes inside it lost their own rules.
-execute 'syntax region carveFigureGroup'
-      \ . ' matchgroup=carveFigureGroupFence'
-      \ . ' start=/^\s*\z(:\{3,}\) *figure\ze\%( *' . s:attr_run . '\)\=\s*$/'
-      \ . ' end=/^\s*\z1\s*$/'
-      \ . ' keepend'
-      \ . ' contains=TOP,carveFigureGroup,carveParagraph,carveSnippetDef,@carveListItems'
-      \ . ' nextgroup=carveCaption skipnl'
+syntax region carveFigureGroup
+      \ matchgroup=carveFigureGroupFence
+      \ start=/^\s*\z(:\{3,}\) \+figure\s*$/
+      \ end=/^\s*\z1\s*$/
+      \ keepend
+      \ contains=TOP,carveFigureGroup,carveParagraph,carveSnippetDef,@carveListItems
+      \ nextgroup=carveCaption skipnl
 
 " ---------------------------------------------------------------------------
 " Tables: | cell | with |= headers, alignment and span markers.
@@ -531,10 +529,9 @@ syntax region carveCommentInline matchgroup=carveCommentDelim
 " of glued valid attribute blocks (C2-I-028 to C2-I-033). The lookbehind is the
 " opener grammar of C2-B-117 and C2-B-119, so the run is only coloured where it
 " applies: never behind a raw `=FORMAT` (C2-B-105) or a sigil (C2-B-122), and
-" behind a bare div run only after a space (`:::{.x}` is text). Not contained:
-" a `::: figure {#f}` group (C2-B-255) leaves the run to the top level, so it
-" is defined after CriticMarkup and wins the tie at `{#f href=#}`.
-execute 'syntax match carveOpenerAttr /\%(\%(' . s:code_head . '\)\|\%(' . s:div_head . '\)\)\@<='
+" behind a bare div run only after a space (`:::{.x}` is text). A quoted div
+" opener carries them too.
+execute 'syntax match carveOpenerAttr contained /\%(\%(' . s:code_head . '\)\|\%(' . s:div_head . '\)\)\@<='
       \ . s:attr_run . '\ze[ \t]*$/'
       \ . ' contains=carveOpenerAttrValue,carveAttrId,carveAttrClass,carveAttrKey,carveOpenerAttrLang'
 " A value is opaque: `{href=/a#top}` holds no id.
