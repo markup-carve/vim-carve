@@ -8,6 +8,20 @@ Releases before 0.1.6 are described on the
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-19
+
+### Fixes
+
+- A fence-shaped line inside a longer code fence stays payload instead of taking the opener colors (#122, #124).
+- An info string with a backtick, or a language behind two spaces, no longer opens a fenced language (#122).
+
+### Improvements
+
+- Classic Vim colors the attribute block that ends a code fence or div opener in Carve 0.2.3, and a glued language such as ` ```js{.x} ` gets its fenced syntax (#122).
+- The guide shows how to turn on the style lint rules Carve 0.2.3 leaves off, through carve-lsp's `severities` setting (#127).
+
+**Full Changelog**: https://github.com/markup-carve/vim-carve/compare/0.2.1...0.2.2
+
 ## [0.2.1] - 2026-12-12
 
 - Classic Vim colors the twelve complete arrow runs and exact comparison signs, leaving rejected long shafts and compound signs as text (#119).
