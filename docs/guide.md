@@ -170,6 +170,32 @@ require('carve.lsp').setup({
 `require('carve.lsp').defaults()` returns the table above, for building your own
 config from it instead of calling `setup()`.
 
+### Lint rules
+
+From Carve 0.2.3 eight style rules are off by default:
+`block-opener-overindented`, `fence-closer-indented`,
+`figure-group-single-panel`, `heading-marker-mixed`,
+`list-item-block-overindented`, `plus-attach`, `slash-emphasis-across-lines`
+and `table-column-arity`. Turn one on, or change the severity of any other
+rule, with carve-lsp's `severities` setting. Any value but `"off"` turns an
+opt-in rule on; `"off"` turns a rule off:
+
+```lua
+require('carve.lsp').setup({
+  settings = {
+    severities = {
+      ['heading-marker-mixed'] = 'warning',
+      ['slash-emphasis-across-lines'] = 'hint',
+      ['table-row-cell-count'] = 'off',
+    },
+  },
+})
+```
+
+The setting is sent as `carve.severities`; carve-lsp's guide lists the
+diagnostic codes. The CLI takes the same choice per run:
+`carve lint --rules '{"heading-marker-mixed":"on"}' notes.crv`.
+
 ## Exporting to Markdown, HTML or PDF (Neovim)
 
 Export comes from carve-lsp, so it needs the language server set up as above.
