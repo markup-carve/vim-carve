@@ -171,6 +171,21 @@ if ((pass + ${#fails[@]} != ${#names[@]})); then
   fails+=("the probe answered $((pass + ${#fails[@]})) of ${#names[@]} cases")
 fi
 
+# The parser-age check in lua/carve/init.lua probes one node type. It must be a
+# node the bundled highlights name, and the pinned parser must pass it.
+required="$(sed -n "s/^M.required_node = '\([a-z_]*\)'.*/\1/p" "$root/lua/carve/init.lua")"
+if ! grep -q "($required" "$root/queries/carve/highlights.scm"; then
+  fails+=("lua/carve/init.lua required_node '$required' is not named in highlights.scm")
+fi
+check="$("$nvim_bin" --clean -u "$work/init.lua" --headless \
+  -c "lua io.stdout:write(tostring(require('carve').check_parser({ install_revision = 'pinned' })))" \
+  -c 'qa!' 2>&1 || true)"
+if [[ "$check" == true ]]; then
+  pass=$((pass + 1))
+else
+  fails+=("check_parser rejects the pinned parser: $check")
+fi
+
 if ((${#fails[@]})); then
   printf 'nvim highlight capture failures (%s):\n' "$version"
   printf '  %s\n' "${fails[@]}"

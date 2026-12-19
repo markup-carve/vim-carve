@@ -332,6 +332,12 @@ them. Bump both together whenever the queries are re-copied - an unpinned
 `main` would let the compiled grammar and the bundled queries drift apart
 silently.
 
+A parser built before the pinned tag cannot load the bundled highlights query.
+`setup()` checks for that and warns; run `:TSInstall carve` (or rebuild
+`carve.so` at the tag) and restart Neovim. The check probes the node type
+`required_node` in `lua/carve/init.lua`; bump it when a re-copy names a newer
+node.
+
 Five checks keep that honest. `tools/check-query-drift.sh` proves the copies
 still match tree-sitter-carve at the pinned release, and
 `tests/run-treesitter-captures.sh` reads what those queries actually capture
