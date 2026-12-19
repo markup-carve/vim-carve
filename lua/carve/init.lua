@@ -102,13 +102,14 @@ M.required_node = 'opener_attributes'
 
 -- Warn when the loaded parser is older than the bundled queries. Parsing one
 -- node is cheap; parsing highlights.scm takes Neovim 0.9 tens of seconds.
-function M.check_parser(opts)
+function M.check_parser()
   local ok, err = pcall(vim.treesitter.query.parse, 'carve', '(' .. M.required_node .. ')')
   -- No parser at all is not this check's business.
   if not ok and tostring(err):lower():find('invalid node type', 1, true) then
     vim.notify(
       ('carve: the installed parser is older than tree-sitter-carve %s, which the bundled queries need. '
-        .. 'Run :TSInstall carve (or rebuild carve.so at that tag) and restart Neovim.'):format(opts.install_revision),
+        .. 'Remove any older install_revision override, run :TSInstall carve (or rebuild carve.so at that tag) '
+        .. 'and restart Neovim.'):format(DEFAULTS.install_revision),
       vim.log.levels.WARN
     )
     return false
@@ -132,7 +133,7 @@ function M.setup(opts)
     register_with_nvim_treesitter(opts)
     load_installed_parser()
   end
-  M.check_parser(opts)
+  M.check_parser()
 
   return M
 end

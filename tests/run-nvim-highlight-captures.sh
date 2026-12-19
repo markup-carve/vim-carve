@@ -178,7 +178,7 @@ if ! grep -q "($required" "$root/queries/carve/highlights.scm"; then
   fails+=("lua/carve/init.lua required_node '$required' is not named in highlights.scm")
 fi
 check="$("$nvim_bin" --clean -u "$work/init.lua" --headless \
-  -c "lua io.stdout:write(tostring(require('carve').check_parser({ install_revision = 'pinned' })))" \
+  -c "lua io.stdout:write(tostring(require('carve').check_parser()))" \
   -c 'qa!' 2>&1 || true)"
 if [[ "$check" == true ]]; then
   pass=$((pass + 1))
