@@ -1,0 +1,160 @@
+%% OPENER ATTRIBUTES (C2-B-254): a code fence or div opener may end with a run
+%% of glued valid attribute blocks. Each shape asserts the run and the part
+%% before it.
+
+```js {.x #i k=v}
+%%   ^^ carveCodeLang
+%%      ^ carveOpenerAttr
+%%                ^ carveOpenerAttr
+%%       ^^ carveAttrClass
+%%          ^^ carveAttrId
+%%             ^^ carveAttrKey
+%%               ^^ carveOpenerAttr
+let a = 1
+    // c
+%%    ^^^^ javaScriptLineComment
+```
+
+```js{.glued}
+%%   ^^ carveCodeLang
+%%     ^ carveOpenerAttr
+%%      ^^^^^^ carveAttrClass
+%%            ^ carveOpenerAttr
+// c
+%%^^^^ javaScriptLineComment
+```
+
+``` {.python}
+%%    ^ carveOpenerAttr
+%%     ^^^^^^^ carveAttrClass
+%%            ^ carveOpenerAttr
+plain
+```
+
+```{.x}
+%%   ^ carveOpenerAttr
+%%      ^ carveOpenerAttr
+plain
+```
+
+```sh "Title" [lbl] {#c}
+%%   ^^ carveCodeLang
+%%      ^^^^^^^ carveCodeTitle
+%%              ^^^^^ carveCodeLabel
+%%                    ^ carveOpenerAttr
+%%                     ^^ carveAttrId
+%%                       ^ carveOpenerAttr
+echo
+```
+
+```csv {table}
+%%       ^^^^^^^ carveOpenerAttr
+a,b
+```
+
+```js {.a}{#b}  
+%%      ^ carveOpenerAttr
+%%         ^^ carveOpenerAttr
+%%             ^ carveOpenerAttr
+x
+```
+
+%% A raw fence takes no attributes (C2-B-105).
+
+```=html {.x}
+%%    ^^^^ carveRawFormat
+%%         ^ carveCodeInfo
+%%            ^ carveCodeInfo
+<b>x</b>
+```
+
+%% An invalid block is further words (C2-B-122, C2-I-034).
+
+```js {.x!}
+%%      ^ carveCodeInfo
+%%          ^ carveCodeInfo
+x
+```
+
+```js {.x} {.y}
+%%      ^ carveCodeInfo
+%%         ^ carveCodeInfo
+%%           ^ carveCodeInfo
+%%              ^ carveCodeInfo
+x
+```
+
+``` {_x}
+%%    ^ carveCodeInfo
+x
+```
+
+::: note {#n}
+%%    ^^^^ carveAdmonition
+%%         ^ carveOpenerAttr
+%%          ^^ carveAttrId
+%%            ^ carveOpenerAttr
+body
+:::
+
+:::note{.x}
+%%   ^^^^ carveAdmonition
+%%       ^ carveOpenerAttr
+%%        ^^ carveAttrClass
+%%          ^ carveOpenerAttr
+body
+:::
+
+::: mybox "T" [l] {.c k="v w"}
+%%    ^^^^^ carveDivFence
+%%          ^^^ carveDivTitle
+%%              ^^^ carveDivLabel
+%%                  ^ carveOpenerAttr
+%%                   ^^ carveAttrClass
+%%                      ^^ carveAttrKey
+%%                        ^^^^^^ carveOpenerAttr
+body
+:::
+
+%% The attributes decide no admonition (C2-B-255).
+
+::: {.warning}
+%%    ^ carveOpenerAttr
+%%     ^^^^^^^^ carveAttrClass
+%%             ^ carveOpenerAttr
+body
+:::
+
+::: "T" {lang=de}
+%%    ^^^ carveDivTitle
+%%        ^ carveOpenerAttr
+%%         ^^^^^ carveAttrKey
+%%              ^^^ carveOpenerAttr
+body
+:::
+
+%% A sigil div takes no attributes; a bare glued run is text (C2-B-119).
+
+::: > {.x}
+%%      ^^^^ carveDivFence
+q
+:::
+
+:::{.x}
+%%   ^^^^ carveDivFence
+
+::: {_x}
+%%    ^^^^ carveDivFence
+
+:::
+
+%% `::: figure {#f}` opens a figure group (C2-B-255).
+
+::: figure {#f}
+%%^^^^^^^^^^ carveFigureGroupFence
+%%           ^ carveOpenerAttr
+%%            ^^ carveAttrId
+%%              ^ carveOpenerAttr
+
+![a](a.png)
+:::

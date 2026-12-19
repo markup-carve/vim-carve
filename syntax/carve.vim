@@ -171,11 +171,24 @@ syntax region carveMathDisplay matchgroup=carveMathDelim
 syntax region carveLiteralInline matchgroup=carveLiteralDelim
       \ start=/!`/ end=/`/ oneline keepend contains=@NoSpell
 
+" A run of glued valid attribute blocks (C2-I-028 to C2-I-033) and the opener
+" heads it may follow (C2-B-117, C2-B-119); used by carveOpenerAttr below.
+" `{_` opens a braced underline, never a block (C2-B-119: `::: {_x}`).
+let s:attr_part = '\%(#[[:alnum:]_-]\+\|\.[[:alnum:]_-]\+'
+      \ . '\|:\%([[:alnum:]]\+\%(-[[:alnum:]]\+\)*\)\='
+      \ . '\|[[:alpha:]_][[:alnum:]_-]*\%(=\%("\%([^"\\]\|\\.\)*"'
+      \ . '\|''\%([^''\\]\|\\.\)*''\|[^ \t"''\\|}]\+\)\)\=\)'
+let s:attr_run = '\%({_\@! *' . s:attr_part . '\%( \+' . s:attr_part . '\)* *}\)\+'
+let s:title_label = '\%( *"[^"]*"\)\=\%( *\[[^]]*\]\)\='
+let s:code_head = '^\s*`\{3,}\%( \=\|\%( *[^ \t{"[`=][^ \t{"[`]*\)\=' . s:title_label . ' *\)'
+let s:div_head = '^\s*:\{3,}\%( \+\|\%( *[[:alpha:]][[:alnum:]_-]*' . s:title_label
+      \ . '\| \+"[^"]*"\%( *\[[^]]*\]\)\=\| \+\[[^]]*\]\) *\)'
+
 " ---------------------------------------------------------------------------
 " Divs / admonitions: ::: type "title" [label] ... :::
 " ---------------------------------------------------------------------------
 syntax match carveDivFence /^\s*:\{3,}.*$/
-      \ contains=carveAdmonition,carveDivTitle,carveDivLabel
+      \ contains=carveAdmonition,carveDivTitle,carveDivLabel,carveOpenerAttr
 syntax keyword carveAdmonition contained note tip warning danger info success example quote
 syntax match carveDivTitle /"[^"]*"/ contained
 syntax match carveDivLabel /\[[^]]*\]/ contained
@@ -206,7 +219,8 @@ syntax match carveFencedQuote    /^\s*:\{3,} \+>\s*$/
 
 " A BARE `::: figure` opener - the fence, its separator, the kind word, and
 " NOTHING else - is a composite figure (PART 9 4c, markup-carve/carve#1215): one
-" figure of ordered panels, not an admonition. `\s*$` is the whole distinction;
+" figure of ordered panels, not an admonition. `\s*$` is the whole distinction,
+" after an optional run of opener attributes (C2-B-255: `::: figure {#f}`);
 " `::: figure "T"` and `::: figure [g]` match nothing here and stay the generic
 " container the clause says they stay.
 "
@@ -234,13 +248,13 @@ syntax match carveFencedQuote    /^\s*:\{3,} \+>\s*$/
 " `TOP`, not `ALLBUT`: `ALLBUT` admits every contained group, so prose in a
 " group took the code-language group and the fenced languages, tables and
 " quotes inside it lost their own rules.
-syntax region carveFigureGroup
-      \ matchgroup=carveFigureGroupFence
-      \ start=/^\s*\z(:\{3,}\) \+figure\s*$/
-      \ end=/^\s*\z1\s*$/
-      \ keepend
-      \ contains=TOP,carveFigureGroup,carveParagraph,carveSnippetDef,@carveListItems
-      \ nextgroup=carveCaption skipnl
+execute 'syntax region carveFigureGroup'
+      \ . ' matchgroup=carveFigureGroupFence'
+      \ . ' start=/^\s*\z(:\{3,}\) \+figure\ze\%( *' . s:attr_run . '\)\=\s*$/'
+      \ . ' end=/^\s*\z1\s*$/'
+      \ . ' keepend'
+      \ . ' contains=TOP,carveFigureGroup,carveParagraph,carveSnippetDef,@carveListItems'
+      \ . ' nextgroup=carveCaption skipnl'
 
 " ---------------------------------------------------------------------------
 " Tables: | cell | with |= headers, alignment and span markers.
@@ -402,6 +416,16 @@ syntax match carveSpan /\[[^]]*\]{[^}]*}/ contains=carveAttrClass,carveAttrId,ca
 " characters, so `{:toolongtag}` is prose and not an attribute block at all.
 syntax match carveInlineAttr /{\%([#.][^}]*\|:\%([[:alnum:]]\{1,8}\%(-[[:alnum:]]\{1,8}\)*\)\=\%([ \t][^}]*\)\=\)}/
       \ contains=carveAttrId,carveAttrClass,carveAttrKey,carveAttrLang
+
+" OPENER ATTRIBUTES (C2-B-254): a code fence or div opener may end with a run
+" of glued valid attribute blocks (C2-I-028 to C2-I-033). The lookbehind is the
+" opener grammar of C2-B-117 and C2-B-119, so the run is only coloured where it
+" applies: never behind a raw `=FORMAT` (C2-B-105) or a sigil (C2-B-122), and
+" behind a bare div run only after a space (`:::{.x}` is text). Not contained:
+" a `::: figure {#f}` group (C2-B-255) leaves the run to the top level.
+execute 'syntax match carveOpenerAttr /\%(\%(' . s:code_head . '\)\|\%(' . s:div_head . '\)\)\@<='
+      \ . s:attr_run . '\ze[ \t]*$/ contains=carveAttrId,carveAttrClass,carveAttrKey,carveAttrLang'
+unlet! s:attr_part s:attr_run s:title_label s:code_head s:div_head
 
 " Extension inline: :type[content]{attrs}. The name ends in a letter or digit,
 " and no extension starts behind a letter, a digit or an unescaped colon, so
@@ -657,7 +681,7 @@ for s:entry in get(g:, 'carve_fenced_languages', s:fenced_default)
   for [s:run, s:more] in [['`\{3,}', '`*']]
     execute 'syntax region carveCodeBlock_' . s:lang
           \ . ' matchgroup=carveCodeFence'
-          \ . ' start=/^\s*\z(' . s:run . '\)\ze\s*' . s:pat . '\%(\s\|$\)/'
+          \ . ' start=/^\s*\z(' . s:run . '\)\ze\s*' . s:pat . '\%(\s\|{\|$\)/'
           \ . ' end=/^\s*\z1' . s:more . '\s*$/ keepend'
           \ . ' contains=carveCodeInfo,@carveFenced_' . s:lang
           \ . get(s:fenced_extra, s:lang, '') . ',@NoSpell'
@@ -677,7 +701,7 @@ for [s:tag, s:items] in [['csv', 'carveCsvField,carveCsvSeparator,carveCsvString
   for [s:run, s:more] in [['`\{3,}', '`*']]
     execute 'syntax region carveCodeBlock_' . s:tag
           \ . ' matchgroup=carveCodeFence'
-          \ . ' start=/^\s*\z(' . s:run . '\)\ze\s*' . s:tag . '\%(\s\|$\)/'
+          \ . ' start=/^\s*\z(' . s:run . '\)\ze\s*' . s:tag . '\%(\s\|{\|$\)/'
           \ . ' end=/^\s*\z1' . s:more . '\s*$/ keepend'
           \ . ' contains=carveCodeInfo,' . s:items . ',@NoSpell'
           \ . ' nextgroup=carveCaption skipnl'
@@ -693,7 +717,7 @@ syntax sync minlines=50
 " a quoted string in the code as a fence title. Its pattern is anchored behind
 " a delimiter run, so it stays put even where something reaches it anyway.
 syntax match carveCodeInfo /\%(^\s*`\{3,}\)\@<=[^`].*$/ contained
-      \ contains=carveCodeLang,carveRawFormat,carveCodeTitle,carveCodeLabel
+      \ contains=carveCodeLang,carveRawFormat,carveCodeTitle,carveCodeLabel,carveOpenerAttr
 syntax match carveCodeLang   /[[:alnum:]_+\/-]\+/ contained
 syntax match carveRawFormat  /=\zs[[:alnum:]_+\/-]\+/ contained
 syntax match carveCodeTitle  /"[^"]*"/ contained
@@ -802,6 +826,7 @@ highlight default link carveAbbrLabel      Identifier
 
 highlight default link carveBlockAttr      PreProc
 highlight default link carveInlineAttr     PreProc
+highlight default link carveOpenerAttr     PreProc
 highlight default link carveAttrId         Identifier
 highlight default link carveAttrClass      Type
 highlight default link carveAttrKey        Identifier
