@@ -1,0 +1,28 @@
+9c9
+<   (#match? @_heading.marker "^(##|==) +$"))
+---
+>   (#match? @_heading.marker "^(##|[=][=]) +$"))
+13c13
+<   (#match? @_heading.marker "^(###|===) +$"))
+---
+>   (#match? @_heading.marker "^(###|[=][=][=]) +$"))
+17c17
+<   (#match? @_heading.marker "^(####|====) +$"))
+---
+>   (#match? @_heading.marker "^(####|[=][=][=][=]) +$"))
+21c21
+<   (#match? @_heading.marker "^(#####|=====) +$"))
+---
+>   (#match? @_heading.marker "^(#####|[=][=][=][=][=]) +$"))
+25c25
+<   (#match? @_heading.marker "^(######|======) +$"))
+---
+>   (#match? @_heading.marker "^(######|[=][=][=][=][=][=]) +$"))
+104c104
+<   (#match? @markup.heading "^="))
+---
+>   (#match? @markup.heading "^[=]"))
+109c109
+<   (#match? @_cell "^="))
+---
+>   (#match? @_cell "^[=]"))

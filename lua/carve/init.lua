@@ -33,7 +33,7 @@ local DEFAULTS = {
   -- (see README, "Bundled queries"), so an unpinned branch could compile a
   -- grammar newer or older than the queries and silently miss captures.
   -- Bump this alongside every query re-copy so the two stay paired.
-  install_revision = '0.2.1',
+  install_revision = '0.2.2',
   -- The grammar's directory inside the tree-sitter-carve repo; nil is the root.
   install_location = nil,
   -- Map the `carve` filetype to the `carve` language.
@@ -95,6 +95,28 @@ local function register_with_nvim_treesitter(opts)
   return true
 end
 
+-- The newest node type the bundled queries name. A parser built before
+-- install_revision lacks it, and Neovim then rejects the whole highlights
+-- query. Bump it with install_revision when a re-copy names a new node.
+M.required_node = 'opener_attributes'
+
+-- Warn when the loaded parser is older than the bundled queries. Parsing one
+-- node is cheap; parsing highlights.scm takes Neovim 0.9 tens of seconds.
+function M.check_parser()
+  local ok, err = pcall(vim.treesitter.query.parse, 'carve', '(' .. M.required_node .. ')')
+  -- No parser at all is not this check's business.
+  if not ok and tostring(err):lower():find('invalid node type', 1, true) then
+    vim.notify(
+      ('carve: the installed parser is older than tree-sitter-carve %s, which the bundled queries need. '
+        .. 'Remove any older install_revision override, run :TSInstall carve (or rebuild carve.so at that tag) '
+        .. 'and restart Neovim.'):format(DEFAULTS.install_revision),
+      vim.log.levels.WARN
+    )
+    return false
+  end
+  return true
+end
+
 function M.setup(opts)
   opts = vim.tbl_deep_extend('force', vim.deepcopy(DEFAULTS), opts or {})
 
@@ -111,6 +133,7 @@ function M.setup(opts)
     register_with_nvim_treesitter(opts)
     load_installed_parser()
   end
+  M.check_parser()
 
   return M
 end
