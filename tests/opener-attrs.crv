@@ -265,3 +265,30 @@ x
 b
 :::
 
+%% A fence-shaped line inside a longer fence is payload (C2-B-109).
+
+````text
+```js "T" {.x}
+%%   ^^ carveCodeBlock
+%%      ^^^ carveCodeBlock
+%%          ^^^^ carveCodeBlock
+````
+
+````=html
+```text {.x}
+%%        ^^^^ carveRawBlock
+````
+
+%% An info string with a backtick opens no fence (C2-B-118).
+
+```js{title="a`b"}
+%%   ^^ carveCode
+
+::: figure {#f href=#}
+%%^^^^^^^^^^ carveFigureGroupFence
+%%           ^ carveOpenerAttr
+%%            ^^ carveAttrId
+%%                     ^ carveOpenerAttr
+
+![a](a.png)
+:::

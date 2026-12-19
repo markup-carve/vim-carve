@@ -423,21 +423,6 @@ syntax match carveSpan /\[[^]]*\]{[^}]*}/ contains=carveAttrClass,carveAttrId,ca
 syntax match carveInlineAttr /{\%([#.][^}]*\|:\%([[:alnum:]]\{1,8}\%(-[[:alnum:]]\{1,8}\)*\)\=\%([ \t][^}]*\)\=\)}/
       \ contains=carveAttrId,carveAttrClass,carveAttrKey,carveAttrLang
 
-" OPENER ATTRIBUTES (C2-B-254): a code fence or div opener may end with a run
-" of glued valid attribute blocks (C2-I-028 to C2-I-033). The lookbehind is the
-" opener grammar of C2-B-117 and C2-B-119, so the run is only coloured where it
-" applies: never behind a raw `=FORMAT` (C2-B-105) or a sigil (C2-B-122), and
-" behind a bare div run only after a space (`:::{.x}` is text). Not contained:
-" a `::: figure {#f}` group (C2-B-255) leaves the run to the top level.
-execute 'syntax match carveOpenerAttr /\%(\%(' . s:code_head . '\)\|\%(' . s:div_head . '\)\)\@<='
-      \ . s:attr_run . '\ze[ \t]*$/'
-      \ . ' contains=carveOpenerAttrValue,carveAttrId,carveAttrClass,carveAttrKey,carveOpenerAttrLang'
-" A value is opaque: `{href=/a#top}` holds no id.
-" A language tag has no length limit here (C2-I-030).
-syntax match carveOpenerAttrLang /\%({\| \)\@<=:\%([[:alnum:]]\+\%(-[[:alnum:]]\+\)*\)\=\%([ }]\)\@=/ contained
-execute 'syntax match carveOpenerAttrValue /=\@<=' . s:attr_value . '/ contained'
-unlet! s:attr_value s:attr_part s:attr_run s:title s:label s:tail s:code_head s:div_head
-
 " Extension inline: :type[content]{attrs}. The name ends in a letter or digit,
 " and no extension starts behind a letter, a digit or an unescaped colon, so
 " `config:items[0]`, `std::vec[0]` and `:a-[x]` are text (C2-I-094, C2-I-129).
@@ -542,6 +527,22 @@ syntax region carveCriticCom matchgroup=carveCriticDelim start=/{#/ end=/#}/ one
 syntax region carveCommentInline matchgroup=carveCommentDelim
       \ start=/{%/ end=/%}/ oneline keepend contains=carveTodo,@Spell
 
+" OPENER ATTRIBUTES (C2-B-254): a code fence or div opener may end with a run
+" of glued valid attribute blocks (C2-I-028 to C2-I-033). The lookbehind is the
+" opener grammar of C2-B-117 and C2-B-119, so the run is only coloured where it
+" applies: never behind a raw `=FORMAT` (C2-B-105) or a sigil (C2-B-122), and
+" behind a bare div run only after a space (`:::{.x}` is text). Not contained:
+" a `::: figure {#f}` group (C2-B-255) leaves the run to the top level, so it
+" is defined after CriticMarkup and wins the tie at `{#f href=#}`.
+execute 'syntax match carveOpenerAttr /\%(\%(' . s:code_head . '\)\|\%(' . s:div_head . '\)\)\@<='
+      \ . s:attr_run . '\ze[ \t]*$/'
+      \ . ' contains=carveOpenerAttrValue,carveAttrId,carveAttrClass,carveAttrKey,carveOpenerAttrLang'
+" A value is opaque: `{href=/a#top}` holds no id.
+" A language tag has no length limit here (C2-I-030).
+syntax match carveOpenerAttrLang /\%({\| \)\@<=:\%([[:alnum:]]\+\%(-[[:alnum:]]\+\)*\)\=\%([ }]\)\@=/ contained
+execute 'syntax match carveOpenerAttrValue /=\@<=' . s:attr_value . '/ contained'
+unlet! s:attr_value s:attr_part s:attr_run s:title s:label s:tail s:code_head s:div_head
+
 " Inline cluster (note: no link inside link to avoid recursion).
 syntax cluster carveInlineNoLink contains=carveInclude,carveSnippetUse,carveItalic,carveBold,carveBoldItalic,carveSuper,carveSub,carveCode,carveLiteralInline,carveEscape,carveHardBreak,carveMention,carveTag,carveSymbol,carveTypography,carveForcedItalic,carveForcedBold,carveForcedUnderline,carveForcedStrike,carveForcedHighlight,carveAutolink,carveCrossRef,carveFootRef,carveMathInline,carveCitation,carveCallout
 syntax cluster carveInline contains=@carveInlineNoLink,carveCommentInline,carveLink,carveImage,carveReferenceImage,carveCollapsedImage,carveSpan,carveFootInline,carveRawInline,carveExtInline,carveInlineAttr,carveCriticIns,carveCriticDel,carveCriticSub,carveCriticCom
@@ -640,11 +641,18 @@ syntax match carveRule /^\s*\*\{3,}\s*$/
 " colour. `\z(` / `\z1` is the code fence closer rule: the same character, at
 " least as long as the opener, so a ``` line inside a ```` fence
 " is payload.
+" An info string that holds a backtick opens no fence (C2-B-118).
 syntax region carveCodeBlock
-      \ matchgroup=carveCodeFence start=/^\s*\z(`\{3,}\)/
+      \ matchgroup=carveCodeFence start=/^\s*\z(`\{3,}\)\%([^`]*`\)\@!/
       \ end=/^\s*\z1`*\s*$/ keepend
-      \ contains=carveCodeInfo,@NoSpell
+      \ contains=carveCodeInfo,carveCodeBody
       \ nextgroup=carveCaption skipnl
+
+" The PAYLOAD is a transparent region from the second line on, so the opener
+" groups (carveCodeInfo and what it holds) reach only the opener line: a
+" fence-shaped line inside a longer fence is payload (C2-B-109). `keepend` on
+" the fence region ends it at the closer.
+syntax region carveCodeBody start=/^/ end=/\%$/ contained transparent contains=@NoSpell
 
 " A fence whose language has a Vim syntax file gets that syntax in its body,
 " in the style of vim-markdown's g:markdown_fenced_languages. Each entry is a
@@ -692,12 +700,14 @@ for s:entry in get(g:, 'carve_fenced_languages', s:fenced_default)
   for [s:run, s:more] in [['`\{3,}', '`*']]
     execute 'syntax region carveCodeBlock_' . s:lang
           \ . ' matchgroup=carveCodeFence'
-          \ . ' start=/^\s*\z(' . s:run . '\)\ze \=' . s:pat . '\%(\s\|{\|$\)/'
+          \ . ' start=/^\s*\z(' . s:run . '\)\%([^`]*`\)\@!\ze \=' . s:pat . '\%(\s\|{\|$\)/'
           \ . ' end=/^\s*\z1' . s:more . '\s*$/ keepend'
-          \ . ' contains=carveCodeInfo,@carveFenced_' . s:lang
-          \ . get(s:fenced_extra, s:lang, '') . ',@NoSpell'
+          \ . ' contains=carveCodeInfo,carveCodeBody_' . s:lang
           \ . ' nextgroup=carveCaption skipnl'
   endfor
+  execute 'syntax region carveCodeBody_' . s:lang
+        \ . ' start=/^/ end=/\%$/ contained transparent'
+        \ . ' contains=@carveFenced_' . s:lang . get(s:fenced_extra, s:lang, '') . ',@NoSpell'
 endfor
 unlet! s:entry s:tag s:lang s:pat s:run s:more s:isk
 
@@ -712,11 +722,13 @@ for [s:tag, s:items] in [['csv', 'carveCsvField,carveCsvSeparator,carveCsvString
   for [s:run, s:more] in [['`\{3,}', '`*']]
     execute 'syntax region carveCodeBlock_' . s:tag
           \ . ' matchgroup=carveCodeFence'
-          \ . ' start=/^\s*\z(' . s:run . '\)\ze \=' . s:tag . '\%(\s\|{\|$\)/'
+          \ . ' start=/^\s*\z(' . s:run . '\)\%([^`]*`\)\@!\ze \=' . s:tag . '\%(\s\|{\|$\)/'
           \ . ' end=/^\s*\z1' . s:more . '\s*$/ keepend'
-          \ . ' contains=carveCodeInfo,' . s:items . ',@NoSpell'
+          \ . ' contains=carveCodeInfo,carveCodeBody_' . s:tag
           \ . ' nextgroup=carveCaption skipnl'
   endfor
+  execute 'syntax region carveCodeBody_' . s:tag
+        \ . ' start=/^/ end=/\%$/ contained transparent contains=' . s:items . ',@NoSpell'
 endfor
 unlet! s:tag s:items s:run s:more
 syntax sync minlines=50
@@ -742,12 +754,12 @@ syntax match carveCodeLabel  /\[[^]]*\]/ contained
 syntax region carveRawBlock
       \ matchgroup=carveCodeFence
       \ start=/^\s*\z(`\{3,}\)\ze\s*=[[:alnum:]_+\/-]\+\s*$/
-      \ end=/^\s*\z1`*\s*$/ keepend contains=carveCodeInfo,@NoSpell
+      \ end=/^\s*\z1`*\s*$/ keepend contains=carveCodeInfo,carveCodeBody
 
 " Display math as a fenced block: ```math
 syntax region carveMathBlock
       \ matchgroup=carveCodeFence start=/^\s*\z(`\{3,}\)\zemath\s*$/
-      \ end=/^\s*\z1`*\s*$/ keepend contains=carveCodeInfo,@NoSpell
+      \ end=/^\s*\z1`*\s*$/ keepend contains=carveCodeInfo,carveCodeBody
       \ nextgroup=carveCaption skipnl
 
 " A fence inside a quote. Its body stays code, and it closes on a fence line
