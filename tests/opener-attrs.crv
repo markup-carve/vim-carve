@@ -166,7 +166,8 @@ q
 ```  js{.x}
 %%       ^ carveCodeInfo
 %%          ^ carveCodeInfo
-x
+// c
+%%^^^^ carveCodeBlock
 ```
 
 ```js! {.x}
@@ -244,3 +245,23 @@ b
 
 ![a](a.png)
 :::
+::: note "12\" board" {title="See" #n}
+%%         ^^^^^^^^^^^^ carveDivTitle
+%%                      ^ carveOpenerAttr
+%%                             ^^^^^ carveOpenerAttrValue
+%%                                   ^^ carveAttrId
+b
+:::
+
+```sh "a\"b" {#c}
+%%      ^^^^^^ carveCodeTitle
+%%             ^ carveOpenerAttr
+x
+```
+
+::: note {:abcdefghi .x}
+%%          ^^^^^^^^^^ carveOpenerAttrLang
+%%                     ^^ carveAttrClass
+b
+:::
+

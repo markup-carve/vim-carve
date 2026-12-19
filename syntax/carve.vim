@@ -195,7 +195,7 @@ let s:div_head = '^\s*:\{3,}\%( *[[:alnum:]_-]\+' . s:tail
 syntax match carveDivFence /^\s*:\{3,}.*$/
       \ contains=carveAdmonition,carveDivTitle,carveDivLabel,carveOpenerAttr
 syntax keyword carveAdmonition contained note tip warning danger info success example quote
-syntax match carveDivTitle /"[^"]*"/ contained
+syntax match carveDivTitle /"\%([^"\\]\|\\.\)*"/ contained
 syntax match carveDivLabel /\[[^]]*\]/ contained
 
 " A LINE BLOCK (`::: |`) and a LOCAL HARD-BREAK BLOCK (`::: \`), spec PART 9
@@ -431,8 +431,10 @@ syntax match carveInlineAttr /{\%([#.][^}]*\|:\%([[:alnum:]]\{1,8}\%(-[[:alnum:]
 " a `::: figure {#f}` group (C2-B-255) leaves the run to the top level.
 execute 'syntax match carveOpenerAttr /\%(\%(' . s:code_head . '\)\|\%(' . s:div_head . '\)\)\@<='
       \ . s:attr_run . '\ze[ \t]*$/'
-      \ . ' contains=carveOpenerAttrValue,carveAttrId,carveAttrClass,carveAttrKey,carveAttrLang'
+      \ . ' contains=carveOpenerAttrValue,carveAttrId,carveAttrClass,carveAttrKey,carveOpenerAttrLang'
 " A value is opaque: `{href=/a#top}` holds no id.
+" A language tag has no length limit here (C2-I-030).
+syntax match carveOpenerAttrLang /\%({\| \)\@<=:\%([[:alnum:]]\+\%(-[[:alnum:]]\+\)*\)\=\%([ }]\)\@=/ contained
 execute 'syntax match carveOpenerAttrValue /=\@<=' . s:attr_value . '/ contained'
 unlet! s:attr_value s:attr_part s:attr_run s:title s:label s:tail s:code_head s:div_head
 
@@ -690,7 +692,7 @@ for s:entry in get(g:, 'carve_fenced_languages', s:fenced_default)
   for [s:run, s:more] in [['`\{3,}', '`*']]
     execute 'syntax region carveCodeBlock_' . s:lang
           \ . ' matchgroup=carveCodeFence'
-          \ . ' start=/^\s*\z(' . s:run . '\)\ze\s*' . s:pat . '\%(\s\|{\|$\)/'
+          \ . ' start=/^\s*\z(' . s:run . '\)\ze \=' . s:pat . '\%(\s\|{\|$\)/'
           \ . ' end=/^\s*\z1' . s:more . '\s*$/ keepend'
           \ . ' contains=carveCodeInfo,@carveFenced_' . s:lang
           \ . get(s:fenced_extra, s:lang, '') . ',@NoSpell'
@@ -710,7 +712,7 @@ for [s:tag, s:items] in [['csv', 'carveCsvField,carveCsvSeparator,carveCsvString
   for [s:run, s:more] in [['`\{3,}', '`*']]
     execute 'syntax region carveCodeBlock_' . s:tag
           \ . ' matchgroup=carveCodeFence'
-          \ . ' start=/^\s*\z(' . s:run . '\)\ze\s*' . s:tag . '\%(\s\|{\|$\)/'
+          \ . ' start=/^\s*\z(' . s:run . '\)\ze \=' . s:tag . '\%(\s\|{\|$\)/'
           \ . ' end=/^\s*\z1' . s:more . '\s*$/ keepend'
           \ . ' contains=carveCodeInfo,' . s:items . ',@NoSpell'
           \ . ' nextgroup=carveCaption skipnl'
@@ -729,7 +731,7 @@ syntax match carveCodeInfo /\%(^\s*`\{3,}\)\@<=[^`].*$/ contained
       \ contains=carveCodeLang,carveRawFormat,carveCodeTitle,carveCodeLabel,carveOpenerAttr
 syntax match carveCodeLang   /[[:alnum:]_+\/-]\+/ contained
 syntax match carveRawFormat  /=\zs[[:alnum:]_+\/-]\+/ contained
-syntax match carveCodeTitle  /"[^"]*"/ contained
+syntax match carveCodeTitle  /"\%([^"\\]\|\\.\)*"/ contained
 syntax match carveCodeLabel  /\[[^]]*\]/ contained
 
 " A RAW PASSTHROUGH BLOCK (spec PART 9 S11): a code fence whose info string is
@@ -837,6 +839,7 @@ highlight default link carveBlockAttr      PreProc
 highlight default link carveInlineAttr     PreProc
 highlight default link carveOpenerAttr     PreProc
 highlight default link carveOpenerAttrValue String
+highlight default link carveOpenerAttrLang  Special
 highlight default link carveAttrId         Identifier
 highlight default link carveAttrClass      Type
 highlight default link carveAttrKey        Identifier
