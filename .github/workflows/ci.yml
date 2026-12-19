@@ -140,6 +140,11 @@ jobs:
       - name: The bundled injections behave in Neovim
         run: ./tests/run-nvim-injection-tests.sh
 
+      # The CLI step reads #match? as a Rust regex; Neovim reads it as a
+      # very-magic Vim regex, where a bare `=` is a quantifier.
+      - name: The bundled highlights capture what they claim in Neovim
+        run: ./tests/run-nvim-highlight-captures.sh
+
       # The step above builds with the tree-sitter CLI, which compiles every
       # src/*.c. `:TSInstall carve` compiles only install_info.files, and that
       # list left out the external scanner, so users got a parser that could not

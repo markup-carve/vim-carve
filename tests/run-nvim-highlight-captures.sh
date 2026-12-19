@@ -52,72 +52,57 @@ vim.api.nvim_create_autocmd('FileType', {
 })
 LUA
 
-# Writes the carve captures at PROBE_ROW/PROBE_COL to $PROBE_OUT, one line,
-# space separated, or `ERR: <message>` when evaluating the query fails.
+# Every case runs in ONE Neovim: compiling highlights.scm takes Neovim 0.9
+# tens of seconds, so a process per case would take most of an hour.
+# $work/cases lists `index row column` per line, the source is case<index>.crv;
+# the probe writes `index<TAB>captures` per line, or `index<TAB>ERR: message`
+# when evaluating the query fails.
 cat > "$work/probe.lua" <<'LUA'
-vim.treesitter.get_parser(0):parse(true)
-local row, col = tonumber(vim.env.PROBE_ROW), tonumber(vim.env.PROBE_COL)
-local ok, caps = pcall(vim.treesitter.get_captures_at_pos, 0, row, col)
-local line
-if ok then
-  local names = {}
-  for _, c in ipairs(caps) do
-    if c.lang == 'carve' then
-      table.insert(names, c.capture)
+local out = {}
+for line in io.lines(vim.env.PROBE_DIR .. '/cases') do
+  local index, row, col = line:match('^(%d+) (%d+) (%d+)$')
+  vim.cmd('silent edit! ' .. vim.env.PROBE_DIR .. '/case' .. index .. '.crv')
+  local ok, caps = pcall(function()
+    vim.treesitter.get_parser(0):parse(true)
+    return vim.treesitter.get_captures_at_pos(0, tonumber(row), tonumber(col))
+  end)
+  local text
+  if ok then
+    local names = {}
+    for _, c in ipairs(caps) do
+      if c.lang == 'carve' then
+        table.insert(names, c.capture)
+      end
     end
+    text = table.concat(names, ' ')
+  else
+    text = 'ERR: ' .. tostring(caps):gsub('\n', ' ')
   end
-  line = table.concat(names, ' ')
-else
-  line = 'ERR: ' .. tostring(caps):gsub('\n', ' ')
+  table.insert(out, index .. '\t' .. text)
 end
-local f = assert(io.open(vim.env.PROBE_OUT, 'w'))
-f:write(line, '\n')
+local f = assert(io.open(vim.env.PROBE_DIR .. '/out', 'w'))
+f:write(table.concat(out, '\n'), '\n')
 f:close()
 LUA
 
 version="$("$nvim_bin" --version | head -n1)"
 
-pass=0
-fails=()
-
-# probe SOURCE ROW COL: sets $got to the captures at that position.
-probe() {
-  printf '%s' "$1" > "$work/case.crv"
-  rm -f "$work/out"
-  local status=0
-  PROBE_OUT="$work/out" PROBE_ROW="$2" PROBE_COL="$3" timeout 60 "$nvim_bin" --clean \
-    -u "$work/init.lua" --headless "$work/case.crv" -c "luafile $work/probe.lua" \
-    -c 'qa!' > "$work/log" 2>&1 || status=$?
-  if ((status != 0)) || [[ ! -f "$work/out" ]]; then
-    got="ERR: nvim exited with $status: $(cat "$work/log")"
-    return
-  fi
-  got="$(cat "$work/out")"
-}
+names=()
+modes=()
+wants=()
+: > "$work/cases"
 
 # run_case NAME SOURCE ROW COL MODE CAPTURE
 #   MODE has:   CAPTURE is among the captures at ROW/COL
 #   MODE lacks: CAPTURE is not
 #   MODE level: CAPTURE (markup.heading.N) is the only heading level there
 run_case() {
-  local name="$1" source="$2" row="$3" col="$4" mode="$5" want="$6"
-  probe "$source" "$row" "$col"
-  if [[ "$got" == ERR:* ]]; then
-    fails+=("$name: $got")
-    return
-  fi
-  local padded=" $got "
-  case "$mode" in
-    has)
-      [[ "$padded" == *" $want "* ]] || { fails+=("$name: captures [$got] lack $want"); return; } ;;
-    lacks)
-      [[ "$padded" != *" $want "* ]] || { fails+=("$name: captures [$got] include $want"); return; } ;;
-    level)
-      local levels
-      levels="$(tr ' ' '\n' <<< "$got" | grep -E '^markup\.heading\.[0-9]$' | sort -u | tr '\n' ' ')"
-      [[ "$levels" == "$want " ]] || { fails+=("$name: heading levels [$levels] in [$got], expected $want"); return; } ;;
-  esac
-  pass=$((pass + 1))
+  local index="${#names[@]}"
+  names+=("$1")
+  modes+=("$5")
+  wants+=("$6")
+  printf '%s' "$2" > "$work/case$index.crv"
+  printf '%s %s %s\n' "$index" "$3" "$4" >> "$work/cases"
 }
 
 for level in 1 2 3 4 5 6; do
@@ -153,6 +138,38 @@ run_case 'the div opener closing brace is a bracket' "$div" 0 12 has punctuation
 
 # Smart-punctuation arrows go through the one other #match? with `=` in it.
 run_case 'a <== arrow is smart punctuation' $'a <== b\n' 0 2 has string.special
+
+status=0
+PROBE_DIR="$work" timeout 600 "$nvim_bin" --clean -u "$work/init.lua" --headless \
+  -c "luafile $work/probe.lua" -c 'qa!' > "$work/log" 2>&1 || status=$?
+if ((status != 0)) || [[ ! -f "$work/out" ]]; then
+  printf 'nvim exited with %s (%s):\n%s\n' "$status" "$version" "$(cat "$work/log")"
+  exit 1
+fi
+
+pass=0
+fails=()
+while IFS=$'\t' read -r index got; do
+  name="${names[$index]}" mode="${modes[$index]}" want="${wants[$index]}"
+  if [[ "$got" == ERR:* ]]; then
+    fails+=("$name: $got")
+    continue
+  fi
+  padded=" $got "
+  case "$mode" in
+    has)
+      [[ "$padded" == *" $want "* ]] || { fails+=("$name: captures [$got] lack $want"); continue; } ;;
+    lacks)
+      [[ "$padded" != *" $want "* ]] || { fails+=("$name: captures [$got] include $want"); continue; } ;;
+    level)
+      levels="$(tr ' ' '\n' <<< "$got" | grep -E '^markup\.heading\.[0-9]$' | sort -u | tr '\n' ' ' || true)"
+      [[ "$levels" == "$want " ]] || { fails+=("$name: heading levels [$levels] in [$got], expected $want"); continue; } ;;
+  esac
+  pass=$((pass + 1))
+done < "$work/out"
+if ((pass + ${#fails[@]} != ${#names[@]})); then
+  fails+=("the probe answered $((pass + ${#fails[@]})) of ${#names[@]} cases")
+fi
 
 if ((${#fails[@]})); then
   printf 'nvim highlight capture failures (%s):\n' "$version"

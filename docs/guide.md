@@ -320,19 +320,27 @@ Two deliberate deltas in `injections.scm`, both backed by `plugin/carve.lua`:
 Both are recorded in `tools/query-deltas/injections.scm.diff`, and the drift
 check requires the file to differ from upstream by exactly that.
 
+One delta in `highlights.scm`, recorded in `tools/query-deltas/highlights.scm.diff`:
+every literal `=` in a `#match?` pattern is spelled `[=]`. Neovim compiles
+`#match?` as a very-magic Vim regex, where a bare `=` is a quantifier, so the
+upstream heading-level patterns fail with `E866: (NFA regexp) Misplaced =` and
+`^=` marks every table cell as a header.
+
 `install_revision` (below) is pinned to the tree-sitter-carve release tag
 these were copied from, so `:TSInstall carve` compiles a grammar that matches
 them. Bump both together whenever the queries are re-copied - an unpinned
 `main` would let the compiled grammar and the bundled queries drift apart
 silently.
 
-Four checks keep that honest. `tools/check-query-drift.sh` proves the copies
+Five checks keep that honest. `tools/check-query-drift.sh` proves the copies
 still match tree-sitter-carve at the pinned release, and
 `tests/run-treesitter-captures.sh` reads what those queries actually capture
 from that grammar - the only check here that can notice a pin left behind, since
 a stale one matches its own queries perfectly. `tests/run-nvim-injection-tests.sh`
 runs `injections.scm` inside Neovim (`NVIM_BIN` picks the binary) and
-compiles every bundled query against the pinned parser.
+compiles every bundled query against the pinned parser, and
+`tests/run-nvim-highlight-captures.sh` checks what `highlights.scm` captures
+there: heading levels, table header and data cells, and opener attributes.
 `tests/run-install-info-build.sh`
 compiles the grammar from exactly the `install_info.files` list that
 `:TSInstall carve` uses and loads the result, so a missing source file fails CI.
