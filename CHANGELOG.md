@@ -16,6 +16,7 @@ Releases before 0.1.6 are described on the
 - An info string with a backtick, or a language behind two spaces, no longer opens a fenced language (#122).
 - Inside a figure, a nested div or a code fence keeps its own closing fence, so the figure still closes and its caption is highlighted (#129).
 - An unfinished string in a fenced language such as PHP no longer runs past the closing fence into the Carve text below (#129).
+- Neovim tree-sitter highlighting works again: headings no longer raise `E866: (NFA regexp) Misplaced =`, and table data cells no longer get the heading color. The parser pin moves to tree-sitter-carve 0.2.2 (#130).
 
 ### Improvements
 
