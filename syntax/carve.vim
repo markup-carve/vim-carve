@@ -198,20 +198,7 @@ syntax keyword carveAdmonition contained note tip warning danger info success ex
 syntax match carveDivTitle /"\%([^"\\]\|\\.\)*"/ contained
 syntax match carveDivLabel /\[[^]]*\]/ contained
 
-" A LINE BLOCK (`::: |`) and a LOCAL HARD-BREAK BLOCK (`::: \`), spec PART 9
-" S23. Both are colon fences whose kind is a single punctuation mark rather
-" than a word, so `carveDivFence` above already coloured the line -- as a
-" generic container, which is the one thing they are not: inside them every
-" intra-stanza newline is a hard break.
-"
-" The OPENER is what carries the distinction, so the opener is what gets a
-" name; the body is ordinary inline content and the closer is an ordinary
-" `:::`, which carveDivFence claims exactly as it does for every other
-" container. This is the shape carve-grammars' Sublime and tree-sitter
-" surfaces use for the same two constructs.
-"
-" Defined AFTER carveDivFence on purpose: both patterns start at the same
-" column, and Vim gives the later definition priority.
+" Sigil openers take priority over the generic div fence.
 syntax match carveLineBlock      /^\s*:\{3,} \+|\s*$/
 syntax match carveLocalHardBreak /^\s*:\{3,} \+\\\s*$/
 
@@ -222,43 +209,38 @@ syntax match carveLocalHardBreak /^\s*:\{3,} \+\\\s*$/
 " saying which container opened.
 syntax match carveFencedQuote    /^\s*:\{3,} \+>\s*$/
 
-" A BARE `::: figure` opener - the fence, its separator, the kind word, and
-" NOTHING else - is a composite figure (PART 9 4c, markup-carve/carve#1215): one
-" figure of ordered panels, not an admonition. `\s*$` is the whole distinction;
-" `::: figure "T"` and `::: figure [g]` match nothing here and stay the generic
-" container the clause says they stay.
-"
-" A REGION rather than a match, and the region is what carries the rule that
-" GROUPS DO NOT NEST. Its `contains` omits carveFigureGroup, so a bare
-" `::: figure` anywhere inside an open group - at any depth, through a quote or
-" a list item as readily as directly - falls through to carveDivFence, which is
-" the generic reading the clause degrades it to. A plain `syntax match` cannot
-" say that: it has no notion of being inside anything, and it coloured every
-" nested opener as another group.
-"
-" `\z(` / `\z1` is the colon-fence depth rule (PART 9 12): the region closes on
-" a fence of the SAME length as the one that opened it, which is what lets
-" `::::` nest inside `:::`. `keepend` stops an inner item from carrying the
-" region past its own closer.
-"
-" The separator is a SPACE run, never a tab (grammar PART 7, MARKER SEPARATORS):
-" `:::` + TAB + `figure` opens nothing, so it is left to carveDivFence, which
-" over-colours it exactly as it does today.
-"
-" The group caption needs no rule: it is an ordinary `^ ` line below the closing
-" fence, and the region ends AT that fence, so carveCaption claims it at the top
-" level exactly as it claims every other caption.
-"
-" `TOP`, not `ALLBUT`: `ALLBUT` admits every contained group, so prose in a
-" group took the code-language group and the fenced languages, tables and
-" quotes inside it lost their own rules.
-syntax region carveFigureGroup
-      \ matchgroup=carveFigureGroupFence
-      \ start=/^\s*\z(:\{3,}\) \+figure\s*$/
-      \ end=/^\s*\z1\s*$/
-      \ keepend
-      \ contains=TOP,carveFigureGroup,carveParagraph,carveSnippetDef,@carveListItems
-      \ nextgroup=carveCaption skipnl
+" C2-B-109/125: the innermost matching div consumes the closer. Let
+" contained fences finish first, even when their payload looks like a
+" closer. TOP excludes the named groups, so nested figures are plain divs.
+let s:div_body = ' contains=TOP,carveFigureGroup,carveParagraph,carveSnippetDef,@carveListItems'
+let s:div_end = ' end=/^\s*\z1:*\s*$/'
+execute 'syntax region carveNestedDiv contained transparent matchgroup=carveDivFence'
+      \ . ' start=/^\s*\z(:\{3,}\)\ze\%([A-Za-z0-9_ -]\|\s*$\)/' . s:div_end . s:div_body
+      \ . ' containedin=carveFigureGroup,carveNestedDiv'
+" Keep the opener highlight of sigil divs. Only a line block is opaque
+" to nested block openers (C2-B-123/124).
+for [s:sigil, s:group] in [['|', 'carveLineBlock'], ['\\', 'carveLocalHardBreak'], ['>', 'carveFencedQuote']]
+  let s:body = s:sigil ==# '|' ? ' contains=@carveInline,carveCommentBlock' : s:div_body
+  execute 'syntax region carveNestedDiv contained transparent matchgroup=' . s:group
+        \ . ' start=/^\s*\z(:\{3,}\) \+' . s:sigil . '\s*$/ matchgroup=carveDivFence'
+        \ . s:div_end . s:body . ' containedin=carveFigureGroup,carveNestedDiv'
+endfor
+unlet s:sigil s:group s:body
+" Keep the opener tail available to the usual title, label and attribute rules.
+" Check the adjacent colon first to avoid rescanning long body lines.
+syntax match carveDivFence /:\@1<=\%(^\s*:\{3,}\)\@<=[^:].*$/ contained
+      \ containedin=carveNestedDiv,carveFigureGroup
+      \ contains=carveAdmonition,carveDivTitle,carveDivLabel,carveOpenerAttr
+
+" A title or label makes figure a plain div. Attributes alone do not
+" (C2-B-127/255). Keep the bare kind under the fence highlight.
+execute 'syntax region carveFigureGroup matchgroup=carveFigureGroupFence'
+      \ . ' start=/^\s*\z(:\{3,}\)\%( *figure\s*$\|\ze *figure *' . s:attr_run . '\s*$\)/'
+      \ . s:div_end . s:div_body . ' nextgroup=carveCaption skipnl'
+" Unclosed display math cannot cross a block interruption.
+syntax region carveMathDisplay contained containedin=carveFigureGroup,carveNestedDiv
+      \ matchgroup=carveMathDelim start=/\$\$`/ end=/`/ end=/^\ze\s*:\{3,}/ keepend contains=@NoSpell
+unlet s:div_body s:div_end
 
 " ---------------------------------------------------------------------------
 " Tables: | cell | with |= headers, alignment and span markers.
@@ -590,6 +572,14 @@ for s:n in s:item_cols
   execute 'syntax region carveListItem' . s:n . ' start=/^\ze' . s:in . s:marker . ' \+\S/'
         \ . ' end=/' . s:end . '/'
         \ . ' transparent contains=TOP,carveParagraph,carveSnippetDef,' . join(map(range(0, s:n), '"carveListItem" . v:val'), ',')
+  " A list owns indented fences inside a figure. Its unindented boundary
+  " returns control to the enclosing div, just as for an ordinary item.
+  execute 'syntax region carveFigureItem' . s:n . ' contained transparent keepend'
+        \ . ' containedin=carveFigureGroup,carveNestedDiv'
+        \ . ' start=/^\ze' . s:in . s:marker . ' \+\S/'
+        \ . ' end=/^\ze \{0,' . s:n . '}\%(:\{3,}\|`\{3,}\)/'
+        \ . ' end=/^\s*\n\ze \{0,' . s:n . '}\S/'
+        \ . ' contains=TOP,carveFigureGroup,carveParagraph,carveSnippetDef,@carveListItems'
 endfor
 
 " Indented blocks that only open inside a list item: at the top level an
@@ -631,145 +621,7 @@ syntax match carveAbbrDef  /^\s*\*\[[^]]\+\]: .*$/  contains=carveAbbrLabel
 " in Carve 0.2 (U-044, U-045).
 syntax match carveRule /^\s*\*\{3,}\s*$/
 
-" Fenced code blocks: ```lang "Header" [Label] (a `~~~` run is text, U-116)
-"
-" The start match is the delimiter run alone, under matchgroup=carveCodeFence,
-" so the rest of the opener line is region content that carveCodeInfo can
-" colour. `\z(` / `\z1` is the code fence closer rule: the same character, at
-" least as long as the opener, so a ``` line inside a ```` fence
-" is payload.
-" An info string that holds a backtick opens no fence (C2-B-118).
-syntax region carveCodeBlock
-      \ matchgroup=carveCodeFence start=/^\s*\z(`\{3,}\)\%([^`]*`\)\@!/
-      \ end=/^\s*\z1`*\s*$/ keepend
-      \ contains=carveCodeInfo,carveCodeBody
-      \ nextgroup=carveCaption skipnl
-
-" The PAYLOAD is a transparent region from the second line on, so the opener
-" groups (carveCodeInfo and what it holds) reach only the opener line: a
-" fence-shaped line inside a longer fence is payload (C2-B-109). `keepend` on
-" the fence region ends it at the closer.
-syntax region carveCodeBody start=/^/ end=/\%$/ contained transparent contains=@NoSpell
-
-" A fence whose language has a Vim syntax file gets that syntax in its body,
-" in the style of vim-markdown's g:markdown_fenced_languages. Each entry is a
-" fence tag, or `tag=syntax` when the two differ. Set the list to [] to embed
-" nothing. Every entry costs a syntax file load per buffer, hence a short
-" default.
-let s:fenced_default = [
-      \ 'bash=sh', 'diff', 'javascript', 'js=javascript', 'json', 'php',
-      \ 'py=python', 'python', 'sh', 'ts=typescript', 'typescript', 'yaml',
-      \ 'yml=yaml']
-" php.vim's top level is HTML and its code lives in a `<?php` region, so a fence
-" body without the opener would read as HTML; its own top cluster takes the code.
-let s:fenced_extra = {'php': ',@phpClTop'}
-let s:fenced_included = {}
-for s:entry in get(g:, 'carve_fenced_languages', s:fenced_default)
-  let s:tag = matchstr(s:entry, '^[^=]*')
-  let s:lang = matchstr(s:entry, '[^=]*$')
-  " A carve fence cannot include this file into itself.
-  if s:lang ==# 'carve' || s:lang !~# '^\w\+$'
-    continue
-  endif
-  if !has_key(s:fenced_included, s:lang)
-    let s:fenced_included[s:lang] = 0
-    if !empty(globpath(&runtimepath, 'syntax/' . s:lang . '.vim', 0, 1))
-      let s:isk = &l:iskeyword
-      unlet! b:current_syntax
-      try
-        execute 'syntax include @carveFenced_' . s:lang . ' syntax/' . s:lang . '.vim'
-        let s:fenced_included[s:lang] = 1
-      catch
-      endtry
-      unlet! b:current_syntax
-      " An included file may leave these switched (typescript.vim sets
-      " 'iskeyword', sh.vim the syntax iskeyword).
-      let &l:iskeyword = s:isk
-      syntax iskeyword clear
-      syntax case match
-      syntax spell toplevel
-    endif
-  endif
-  if !s:fenced_included[s:lang]
-    continue
-  endif
-  let s:pat = escape(s:tag, '\/.*$^~[]')
-  for [s:run, s:more] in [['`\{3,}', '`*']]
-    execute 'syntax region carveCodeBlock_' . s:lang
-          \ . ' matchgroup=carveCodeFence'
-          \ . ' start=/^\s*\z(' . s:run . '\)\%([^`]*`\)\@!\ze \=' . s:pat . '\%(\s\|{\|$\)/'
-          \ . ' end=/^\s*\z1' . s:more . '\s*$/ keepend'
-          \ . ' contains=carveCodeInfo,carveCodeBody_' . s:lang
-          \ . ' nextgroup=carveCaption skipnl'
-  endfor
-  execute 'syntax region carveCodeBody_' . s:lang
-        \ . ' start=/^/ end=/\%$/ contained transparent'
-        \ . ' contains=@carveFenced_' . s:lang . get(s:fenced_extra, s:lang, '') . ',@NoSpell'
-endfor
-unlet! s:entry s:tag s:lang s:pat s:run s:more s:isk
-
-syntax match carveCsvField /[^,]\+/ contained
-syntax match carveTsvField /[^\t]\+/ contained
-syntax match carveCsvSeparator /,/ contained
-syntax match carveTsvSeparator /\t/ contained
-syntax region carveCsvString start=/\%(^\|,\)\@<="/ skip=/""/ end=/"/ contained
-syntax region carveTsvString start=/\%(^\|\t\)\@<="/ skip=/""/ end=/"/ contained
-for [s:tag, s:items] in [['csv', 'carveCsvField,carveCsvSeparator,carveCsvString'],
-      \ ['tsv', 'carveTsvField,carveTsvSeparator,carveTsvString']]
-  for [s:run, s:more] in [['`\{3,}', '`*']]
-    execute 'syntax region carveCodeBlock_' . s:tag
-          \ . ' matchgroup=carveCodeFence'
-          \ . ' start=/^\s*\z(' . s:run . '\)\%([^`]*`\)\@!\ze \=' . s:tag . '\%(\s\|{\|$\)/'
-          \ . ' end=/^\s*\z1' . s:more . '\s*$/ keepend'
-          \ . ' contains=carveCodeInfo,carveCodeBody_' . s:tag
-          \ . ' nextgroup=carveCaption skipnl'
-  endfor
-  execute 'syntax region carveCodeBody_' . s:tag
-        \ . ' start=/^/ end=/\%$/ contained transparent contains=' . s:items . ',@NoSpell'
-endfor
-unlet! s:tag s:items s:run s:more
-syntax sync minlines=50
-
-" The info string after the opening delimiter. Defined after the included
-" languages so it wins the tie at the start of the opener's info string.
-"
-" It has to stay on the OPENER LINE: reachable from the payload it would colour
-" a quoted string in the code as a fence title. Its pattern is anchored behind
-" a delimiter run, so it stays put even where something reaches it anyway.
-syntax match carveCodeInfo /\%(^\s*`\{3,}\)\@<=[^`].*$/ contained
-      \ contains=carveCodeLang,carveRawFormat,carveCodeTitle,carveCodeLabel,carveOpenerAttr
-syntax match carveCodeLang   /[[:alnum:]_+\/-]\+/ contained
-syntax match carveRawFormat  /=\zs[[:alnum:]_+\/-]\+/ contained
-syntax match carveCodeTitle  /"\%([^"\\]\|\\.\)*"/ contained
-syntax match carveCodeLabel  /\[[^]]*\]/ contained
-
-" A RAW PASSTHROUGH BLOCK (spec PART 9 S11): a code fence whose info string is
-" `=FORMAT`. The payload is handed to that format untouched, so it is not Carve
-" and carries no inline groups - the same treatment carveCodeBlock gives a code
-" payload, under a name of its own because the two are different constructs.
-" Defined after carveCodeBlock, whose start pattern also matches this line.
-syntax region carveRawBlock
-      \ matchgroup=carveCodeFence
-      \ start=/^\s*\z(`\{3,}\)\ze\s*=[[:alnum:]_+\/-]\+\s*$/
-      \ end=/^\s*\z1`*\s*$/ keepend contains=carveCodeInfo,carveCodeBody
-
-" Display math as a fenced block: ```math
-syntax region carveMathBlock
-      \ matchgroup=carveCodeFence start=/^\s*\z(`\{3,}\)\zemath\s*$/
-      \ end=/^\s*\z1`*\s*$/ keepend contains=carveCodeInfo,carveCodeBody
-      \ nextgroup=carveCaption skipnl
-
-" A fence inside a quote. Its body stays code, and it closes on a fence line
-" at the same quote depth, or where that quote ends.
-for [s:run, s:more] in [['`\{3,}', '`*'], ['\~\{3,}', '\~*']]
-  execute 'syntax region carveQuotedCodeBlock matchgroup=carveCodeFence'
-        \ . ' start=/^\z([ \t]*>\%( [ \t]*>\)*\) [ \t]*\z(' . s:run . '\).*$/'
-        \ . ' end=/^\z1\%( [ \t]*\)\=\z2' . s:more . '\s*$/'
-        \ . ' end=/^\%(\z1\%( \|$\)\)\@!/'
-        \ . ' keepend contains=carveQuotePrefix,@NoSpell'
-endfor
-unlet! s:run s:more
-syntax match carveQuotePrefix /^[ \t]*>\%( [ \t]*>\)*\%( \|$\)/ contained
+execute 'source ' . fnameescape(expand('<sfile>:p:h') . '/carve-fences.vim')
 
 " Frontmatter, only at the very top of the file: --- / ---toml / ---json.
 " It is defined at the end of this file.

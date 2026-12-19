@@ -108,7 +108,9 @@ jobs:
       # exists at the START of a file, so it cannot be asserted from inside the
       # first one.
       - name: The syntax file actually highlights
+        # Boundary tests need adjacent lines with no assertion comments.
         run: |
+          vim -Nu NONE --cmd "set rtp^=$PWD" -es -S tests/fence-boundaries.vim
           for f in tests/highlight.crv tests/opener-attrs.crv tests/frontmatter.crv tests/frontmatter-unclosed.crv; do
             echo "Asserting $f"
             vim -Nu NONE --cmd "set rtp^=$PWD" -es -S tests/run-highlight.vim "$f"
