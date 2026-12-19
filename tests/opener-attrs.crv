@@ -284,6 +284,10 @@ b
 ```js{title="a`b"}
 %%   ^^ carveCode
 
+```js "a`b" {k=v}
+# Heading
+%%^^^^^^^^^ (none)
+
 ::: figure {#f href=#}
 %%^^^^^^^^^^ carveFigureGroupFence
 %%           ^ carveOpenerAttr

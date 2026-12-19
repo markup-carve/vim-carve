@@ -49,7 +49,7 @@ execute 'syntax cluster carveListItems contains=' . s:item_names
 " `%%%` comment fence, a table row and a `***` break interrupt (U-001 to
 " U-013). `i` is the indentation allowed before the opener.
 function! s:interrupt(i) abort
-  return '\%(' . a:i . '`\{3,}'
+  return '\%(' . a:i . '`\{3,}\%([^`]*`\)\@!'
         \ . '\|' . a:i . ':\{3,}'
         \ . '\|' . a:i . '|.*|\s*$'
         \ . '\|' . a:i . '%\{3,}'
@@ -184,7 +184,7 @@ let s:attr_run = '\%({ *' . s:attr_part . '\%( \+' . s:attr_part . '\)* *}\)\+'
 let s:title = '"\%([^"\\]\|\\.\)*"'
 let s:label = '\[[^]]*\]'
 let s:tail = '\%( \+' . s:title . '\)\=\%( \+' . s:label . '\)\= *'
-let s:code_head = '^\s*`\{3,} \=\%([#+./[:alnum:]_-]\+' . s:tail
+let s:code_head = '^\s*`\{3,}\%([^`]*`\)\@! \=\%([#+./[:alnum:]_-]\+' . s:tail
       \ . '\|' . s:title . '\%( \+' . s:label . '\)\= *\|' . s:label . ' *\)\='
 let s:div_head = '^\s*:\{3,}\%( *[[:alnum:]_-]\+' . s:tail
       \ . '\| \+' . s:title . '\%( \+' . s:label . '\)\= *\| \+' . s:label . ' *\| \+\)'
