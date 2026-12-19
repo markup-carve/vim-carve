@@ -171,18 +171,23 @@ syntax region carveMathDisplay matchgroup=carveMathDelim
 syntax region carveLiteralInline matchgroup=carveLiteralDelim
       \ start=/!`/ end=/`/ oneline keepend contains=@NoSpell
 
-" A run of glued valid attribute blocks (C2-I-028 to C2-I-033) and the opener
-" heads it may follow (C2-B-117, C2-B-119); used by carveOpenerAttr below.
-" `{_` opens a braced underline, never a block (C2-B-119: `::: {_x}`).
+" A run of glued valid attribute blocks (C2-I-028 to C2-I-034) and the opener
+" heads it may end (`code_fence_opener` and `div_opener` in the spec's
+" data/line-shapes.json). A bare key never starts with `_` (C2-I-031), so
+" `{_x}` is a braced underline, not a block.
+let s:attr_value = '\%("\%([^"\\]\|\\.\)*"\|''\%([^''\\]\|\\.\)*''\|[^ \t"''\\|}]\+\)'
 let s:attr_part = '\%(#[[:alnum:]_-]\+\|\.[[:alnum:]_-]\+'
       \ . '\|:\%([[:alnum:]]\+\%(-[[:alnum:]]\+\)*\)\='
-      \ . '\|[[:alpha:]_][[:alnum:]_-]*\%(=\%("\%([^"\\]\|\\.\)*"'
-      \ . '\|''\%([^''\\]\|\\.\)*''\|[^ \t"''\\|}]\+\)\)\=\)'
-let s:attr_run = '\%({_\@! *' . s:attr_part . '\%( \+' . s:attr_part . '\)* *}\)\+'
-let s:title_label = '\%( *"[^"]*"\)\=\%( *\[[^]]*\]\)\='
-let s:code_head = '^\s*`\{3,}\%( \=\|\%( *[^ \t{"[`=][^ \t{"[`]*\)\=' . s:title_label . ' *\)'
-let s:div_head = '^\s*:\{3,}\%( \+\|\%( *[[:alpha:]][[:alnum:]_-]*' . s:title_label
-      \ . '\| \+"[^"]*"\%( *\[[^]]*\]\)\=\| \+\[[^]]*\]\) *\)'
+      \ . '\|[[:alpha:]][[:alnum:]_-]*\%(=' . s:attr_value . '\)\='
+      \ . '\|_[[:alnum:]_-]*=' . s:attr_value . '\)'
+let s:attr_run = '\%({ *' . s:attr_part . '\%( \+' . s:attr_part . '\)* *}\)\+'
+let s:title = '"\%([^"\\]\|\\.\)*"'
+let s:label = '\[[^]]*\]'
+let s:tail = '\%( \+' . s:title . '\)\=\%( \+' . s:label . '\)\= *'
+let s:code_head = '^\s*`\{3,} \=\%([#+./[:alnum:]_-]\+' . s:tail
+      \ . '\|' . s:title . '\%( \+' . s:label . '\)\= *\|' . s:label . ' *\)\='
+let s:div_head = '^\s*:\{3,}\%( *[[:alnum:]_-]\+' . s:tail
+      \ . '\| \+' . s:title . '\%( \+' . s:label . '\)\= *\| \+' . s:label . ' *\| \+\)'
 
 " ---------------------------------------------------------------------------
 " Divs / admonitions: ::: type "title" [label] ... :::
@@ -222,7 +227,8 @@ syntax match carveFencedQuote    /^\s*:\{3,} \+>\s*$/
 " figure of ordered panels, not an admonition. `\s*$` is the whole distinction,
 " after an optional run of opener attributes (C2-B-255: `::: figure {#f}`);
 " `::: figure "T"` and `::: figure [g]` match nothing here and stay the generic
-" container the clause says they stay.
+" container the clause says they stay. A glued name opens the same div
+" (C2-B-119), so `:::figure` is a group too.
 "
 " A REGION rather than a match, and the region is what carries the rule that
 " GROUPS DO NOT NEST. Its `contains` omits carveFigureGroup, so a bare
@@ -250,7 +256,7 @@ syntax match carveFencedQuote    /^\s*:\{3,} \+>\s*$/
 " quotes inside it lost their own rules.
 execute 'syntax region carveFigureGroup'
       \ . ' matchgroup=carveFigureGroupFence'
-      \ . ' start=/^\s*\z(:\{3,}\) \+figure\ze\%( *' . s:attr_run . '\)\=\s*$/'
+      \ . ' start=/^\s*\z(:\{3,}\) *figure\ze\%( *' . s:attr_run . '\)\=\s*$/'
       \ . ' end=/^\s*\z1\s*$/'
       \ . ' keepend'
       \ . ' contains=TOP,carveFigureGroup,carveParagraph,carveSnippetDef,@carveListItems'
@@ -424,8 +430,11 @@ syntax match carveInlineAttr /{\%([#.][^}]*\|:\%([[:alnum:]]\{1,8}\%(-[[:alnum:]
 " behind a bare div run only after a space (`:::{.x}` is text). Not contained:
 " a `::: figure {#f}` group (C2-B-255) leaves the run to the top level.
 execute 'syntax match carveOpenerAttr /\%(\%(' . s:code_head . '\)\|\%(' . s:div_head . '\)\)\@<='
-      \ . s:attr_run . '\ze[ \t]*$/ contains=carveAttrId,carveAttrClass,carveAttrKey,carveAttrLang'
-unlet! s:attr_part s:attr_run s:title_label s:code_head s:div_head
+      \ . s:attr_run . '\ze[ \t]*$/'
+      \ . ' contains=carveOpenerAttrValue,carveAttrId,carveAttrClass,carveAttrKey,carveAttrLang'
+" A value is opaque: `{href=/a#top}` holds no id.
+execute 'syntax match carveOpenerAttrValue /=\@<=' . s:attr_value . '/ contained'
+unlet! s:attr_value s:attr_part s:attr_run s:title s:label s:tail s:code_head s:div_head
 
 " Extension inline: :type[content]{attrs}. The name ends in a letter or digit,
 " and no extension starts behind a letter, a digit or an unescaped colon, so
@@ -827,6 +836,7 @@ highlight default link carveAbbrLabel      Identifier
 highlight default link carveBlockAttr      PreProc
 highlight default link carveInlineAttr     PreProc
 highlight default link carveOpenerAttr     PreProc
+highlight default link carveOpenerAttrValue String
 highlight default link carveAttrId         Identifier
 highlight default link carveAttrClass      Type
 highlight default link carveAttrKey        Identifier

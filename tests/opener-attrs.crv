@@ -9,7 +9,8 @@
 %%       ^^ carveAttrClass
 %%          ^^ carveAttrId
 %%             ^^ carveAttrKey
-%%               ^^ carveOpenerAttr
+%%               ^ carveOpenerAttrValue
+%%                ^ carveOpenerAttr
 let a = 1
     // c
 %%    ^^^^ javaScriptLineComment
@@ -112,7 +113,8 @@ body
 %%                  ^ carveOpenerAttr
 %%                   ^^ carveAttrClass
 %%                      ^^ carveAttrKey
-%%                        ^^^^^^ carveOpenerAttr
+%%                        ^^^^^ carveOpenerAttrValue
+%%                             ^ carveOpenerAttr
 body
 :::
 
@@ -129,7 +131,7 @@ body
 %%    ^^^ carveDivTitle
 %%        ^ carveOpenerAttr
 %%         ^^^^^ carveAttrKey
-%%              ^^^ carveOpenerAttr
+%%              ^^ carveOpenerAttrValue
 body
 :::
 
@@ -155,6 +157,90 @@ q
 %%           ^ carveOpenerAttr
 %%            ^^ carveAttrId
 %%              ^ carveOpenerAttr
+
+![a](a.png)
+:::
+
+%% Separators, escapes, names and values (C2-B-117, C2-B-119, C2-I-031).
+
+```  js{.x}
+%%       ^ carveCodeInfo
+%%          ^ carveCodeInfo
+x
+```
+
+```js! {.x}
+%%       ^ carveCodeInfo
+x
+```
+
+```js[lbl]{#n}
+%%          ^ carveCodeInfo
+x
+```
+
+```c++ {.x}
+%%   ^^^ carveCodeLang
+%%       ^ carveOpenerAttr
+x
+```
+
+``` "T" {.x}
+%%    ^^^ carveCodeTitle
+%%        ^ carveOpenerAttr
+x
+```
+
+::: note "Say \"hi\"" {#n}
+%%                      ^ carveOpenerAttr
+%%                       ^^ carveAttrId
+b
+:::
+
+::: note"T"[lbl]{#n}
+%%                ^^^^ carveDivFence
+b
+:::
+
+::: 2box {.warning}
+%%         ^ carveOpenerAttr
+%%          ^^^^^^^^ carveAttrClass
+b
+:::
+
+::: e {.x _flag}
+%%      ^ carveDivFence
+b
+:::
+
+::: e {_k=v}
+%%      ^ carveOpenerAttr
+%%       ^^^ carveAttrKey
+%%          ^ carveOpenerAttrValue
+b
+:::
+
+::: e{_a} y
+%%     ^ carveDivFence
+b
+:::
+
+::: note {href=https://example.com/#top title="see #n .x"}
+%%               ^^^^^^^^^^^^^^^^^^^^^^^^ carveOpenerAttrValue
+%%                                              ^^^^^^^^^^^ carveOpenerAttrValue
+b
+:::
+
+:::figure{#f}
+%%^^^^^^^^^ carveFigureGroupFence
+%%         ^ carveOpenerAttr
+
+![a](a.png)
+:::
+^ A caption
+%%^ carveCaption
+::: figure {_k=v}
+%%^^^^^^^^^^ carveFigureGroupFence
 
 ![a](a.png)
 :::
