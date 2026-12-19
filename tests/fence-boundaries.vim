@@ -28,6 +28,13 @@ for opener in ['::: figure', '::: figure {#f}', ':::figure{.wide}']
   endfor
 endfor
 
+call s:check(['```php', 'echo "unfinished', '```', '# Heading'],
+      \ {2: 'phpDefine', 3: 'carveCodeFence', 4: 'carveHeading1'})
+for [tag, payload] in [['php', "echo 'unfinished"], ['php', '/*'], ['php', '<<<TXT'], ['ts', '/*']]
+  call s:check(['::: figure', '````' . tag, payload, '```', '`````', ':::', '^ cap'],
+        \ {5: 'carveCodeFence', 6: 'carveFigureGroupFence', 7: 'carveCaption'})
+endfor
+
 if !empty(v:errors)
   call writefile(v:errors, '/dev/stderr')
   cquit
