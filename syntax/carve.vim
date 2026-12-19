@@ -198,20 +198,7 @@ syntax keyword carveAdmonition contained note tip warning danger info success ex
 syntax match carveDivTitle /"\%([^"\\]\|\\.\)*"/ contained
 syntax match carveDivLabel /\[[^]]*\]/ contained
 
-" A LINE BLOCK (`::: |`) and a LOCAL HARD-BREAK BLOCK (`::: \`), spec PART 9
-" S23. Both are colon fences whose kind is a single punctuation mark rather
-" than a word, so `carveDivFence` above already coloured the line -- as a
-" generic container, which is the one thing they are not: inside them every
-" intra-stanza newline is a hard break.
-"
-" The OPENER is what carries the distinction, so the opener is what gets a
-" name; the body is ordinary inline content and the closer is an ordinary
-" `:::`, which carveDivFence claims exactly as it does for every other
-" container. This is the shape carve-grammars' Sublime and tree-sitter
-" surfaces use for the same two constructs.
-"
-" Defined AFTER carveDivFence on purpose: both patterns start at the same
-" column, and Vim gives the later definition priority.
+" Sigil openers take priority over the generic div fence.
 syntax match carveLineBlock      /^\s*:\{3,} \+|\s*$/
 syntax match carveLocalHardBreak /^\s*:\{3,} \+\\\s*$/
 
@@ -228,8 +215,17 @@ syntax match carveFencedQuote    /^\s*:\{3,} \+>\s*$/
 let s:div_body = ' contains=TOP,carveFigureGroup,carveParagraph,carveSnippetDef,@carveListItems'
 let s:div_end = ' end=/^\s*\z1:*\s*$/'
 execute 'syntax region carveNestedDiv contained transparent matchgroup=carveDivFence'
-      \ . ' start=/^\s*\z(:\{3,}\)\ze\%([[:alnum:]_ -]\|\s*$\)/' . s:div_end . s:div_body
+      \ . ' start=/^\s*\z(:\{3,}\)\ze\%([A-Za-z0-9_ -]\|\s*$\)/' . s:div_end . s:div_body
       \ . ' containedin=carveFigureGroup,carveNestedDiv'
+" Keep the opener highlight of sigil divs. Only a line block is opaque
+" to nested block openers (C2-B-123/124).
+for [s:sigil, s:group] in [['|', 'carveLineBlock'], ['\\', 'carveLocalHardBreak'], ['>', 'carveFencedQuote']]
+  let s:body = s:sigil ==# '|' ? ' contains=@carveInline,carveCommentBlock' : s:div_body
+  execute 'syntax region carveNestedDiv contained transparent matchgroup=' . s:group
+        \ . ' start=/^\s*\z(:\{3,}\) \+' . s:sigil . '\s*$/ matchgroup=carveDivFence'
+        \ . s:div_end . s:body . ' containedin=carveFigureGroup,carveNestedDiv'
+endfor
+unlet s:sigil s:group s:body
 " Keep the opener tail available to the usual title, label and attribute rules.
 " Check the adjacent colon first to avoid rescanning long body lines.
 syntax match carveDivFence /:\@1<=\%(^\s*:\{3,}\)\@<=[^:].*$/ contained
@@ -573,6 +569,12 @@ for s:n in s:item_cols
   execute 'syntax region carveListItem' . s:n . ' start=/^\ze' . s:in . s:marker . ' \+\S/'
         \ . ' end=/' . s:end . '/'
         \ . ' transparent contains=TOP,carveParagraph,carveSnippetDef,' . join(map(range(0, s:n), '"carveListItem" . v:val'), ',')
+  " A list owns indented fences inside a figure. Its unindented boundary
+  " returns control to the enclosing div, just as for an ordinary item.
+  execute 'syntax region carveFigureItem' . s:n . ' contained transparent'
+        \ . ' containedin=carveFigureGroup,carveNestedDiv'
+        \ . ' start=/^\ze' . s:in . s:marker . ' \+\S/ end=/' . s:end . '/'
+        \ . ' contains=TOP,carveFigureGroup,carveParagraph,carveSnippetDef,@carveListItems'
 endfor
 
 " Indented blocks that only open inside a list item: at the top level an

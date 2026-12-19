@@ -35,6 +35,23 @@ for [tag, payload] in [['php', "echo 'unfinished"], ['php', '/*'], ['php', '<<<T
         \ {5: 'carveCodeFence', 6: 'carveFigureGroupFence', 7: 'carveCaption'})
 endfor
 
+call s:check(['::: figure', '- a', 'lazy', '', ' :::', '^ cap', ':::', '^ outer'],
+      \ {5: 'carveDivFence', 7: 'carveFigureGroupFence', 8: 'carveCaption'})
+call s:check(['```ts', '/** @param foo */', '```'], {3: 'carveCodeFence'})
+if hlexists('typescriptDocComment')
+  call assert_true(index(map(synstack(2, 1), 'synIDattr(v:val, "name")'), 'typescriptDocComment') >= 0)
+endif
+
+for [sigil, group] in [['|', 'carveLineBlock'], ['\', 'carveLocalHardBreak'], ['>', 'carveFencedQuote']]
+  call s:check(['::: figure', '::: ' . sigil, 'text', ':::', ':::', '^ cap'],
+        \ {2: group, 4: 'carveDivFence', 5: 'carveFigureGroupFence', 6: 'carveCaption'})
+endfor
+
+let g:carve_fenced_languages = ['xml']
+setlocal syntax=carve
+call s:check(['```xml', '<![CDATA[', 'Hello > world', ']]>', '```', '# Title'],
+      \ {3: 'xmlCdata', 5: 'carveCodeFence', 6: 'carveHeading1'})
+
 if !empty(v:errors)
   call writefile(v:errors, '/dev/stderr')
   cquit

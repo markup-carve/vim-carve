@@ -82,30 +82,44 @@ unlet! s:entry s:tag s:lang s:pat s:run s:more s:isk
 " Discover group names once per language set. Listing all the keywords in
 " a large language like PHP on every buffer load is expensive.
 let s:injection_groups = get(s:, 'injection_groups', {})
+" Listing order follows highlight IDs, which can differ from definition
+" order. Keep specializations above their generic comment rules.
+function! s:InjectionRules(listing) abort
+  let rules = {}
+  let group = ''
+  for line in split(a:listing, "\n")
+    if line =~# '^\S'
+      let group = matchstr(line, '^\w\+\ze\s\+xxx ')
+    endif
+    if empty(group) || (stridx(line, ' extend ') < 0 && index(s:specializations, group) < 0)
+      continue
+    endif
+    let rule = substitute(line, '^\%(\w\+\s\+xxx\)\=\s*', '', '')
+    if rule =~# '^\%(matchgroup=\S\+ \)\=start=.*  contained '
+      if !has_key(rules, group)
+        let rules[group] = []
+      endif
+      call add(rules[group], substitute(rule, '  contained\>.*\zs extend ', ' ', ''))
+    endif
+  endfor
+  return rules
+endfunction
+
+let s:specializations = ['xmlCdata', 'xmlDocType', 'typescriptDocComment']
 function! s:BoundInjections(languages) abort
   if empty(a:languages)
     return
   endif
   let key = string([&runtimepath, sort(keys(a:languages))])
   let names = get(s:injection_groups, key, [])
-  let listing = execute('syntax list ' . join(names))
-  let found = {}
-  let group = ''
-  for line in split(listing, "\n")
-    if line =~# '^\S'
-      let group = matchstr(line, '^\w\+\ze\s\+xxx ')
-    endif
-    if empty(group) || stridx(line, ' extend ') < 0
-      continue
-    endif
-    let rule = substitute(line, '^\%(\w\+\s\+xxx\)\=\s*', '', '')
-    if rule =~# '^\%(matchgroup=\S\+ \)\=start=.*  contained '
-      let found[group] = 1
-      let rule = substitute(rule, '  contained\>.*\zs extend ', ' ', '')
+  let rules = s:InjectionRules(execute('syntax list ' . join(names)))
+  let s:injection_groups[key] = keys(rules)
+  let general = filter(keys(rules), 'index(s:specializations, v:val) < 0')
+  for group in general + s:specializations
+    for rule in get(rules, group, [])
       execute 'syntax region ' . group . ' ' . rule
-    endif
+    endfor
   endfor
-  let s:injection_groups[key] = keys(found)
 endfunction
 call s:BoundInjections(s:fenced_included)
 
