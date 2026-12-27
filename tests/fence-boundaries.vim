@@ -199,6 +199,16 @@ call s:check(['x `a ``` b', 'c` d', '', '# H'], {2: 'carveCode', 4: 'carveHeadin
 " A tilde run opens nothing, in a quote either.
 call s:check(['> ~~~', '> x', '> ~~~'], {1: 'carveBlockquote', 2: 'carveBlockquote'})
 
+" An unmatched backtick on a long line stays within 'maxmempattern' (E363).
+let v:errmsg = ''
+let long = repeat('plain words ', 420)
+silent! call s:check(['x `a ' . long, 'more ' . long, '', '# H'], {1: '', 4: 'carveHeading1'})
+silent! call s:check(['- x `a ' . long, '  more ' . long, '- b'], {3: 'carveListBullet'})
+silent! call s:check(['a ' . repeat('```` ', 4000), 'b', '', '# H'], {1: '', 4: 'carveHeading1'})
+silent! call s:check(['x `a', '|' . repeat('b', 6000) . '`', '', '# H'], {2: 'carveCode', 4: 'carveHeading1'})
+silent! call s:check(['| a ' . repeat('b', 60000) . ' |', '^ cap'], {2: 'carveCaption'})
+call assert_equal('', v:errmsg)
+
 " A jump into a long code block sees its opener.
 silent %delete _
 call setline(1, ['```text'] + repeat(['x'], 450) + ['# in', '```', '', '# out'])
