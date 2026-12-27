@@ -160,6 +160,13 @@ vim.g.carve_command = '${WORK}/argv'
 assert(import.import('${WORK}/doc.md', { force = true }) == '${WORK}/doc.crv')
 assert(vim.api.nvim_buf_get_lines(link, 0, 1, false)[1]:match('^4 '), 'the linked buffer kept the old text')
 vim.g.carve_command = '${WORK}/ok'
+vim.loop.fs_symlink('${WORK}/late.crv', '${WORK}/early.crv')
+vim.cmd('edit ${WORK}/early.crv')
+vim.api.nvim_buf_set_lines(0, 0, -1, false, { 'typed' })
+local early = vim.api.nvim_get_current_buf()
+os.rename('${WORK}/linked.html', '${WORK}/late.html')
+import.import('${WORK}/late.html', { force = true })
+assert(vim.api.nvim_buf_get_lines(early, 0, 1, false)[1] == 'typed', 'unsaved edits were discarded')
 
 assert(vim.fn.exists(':CarveImport') == 2, ':CarveImport is not defined')
 print('import tests ok')

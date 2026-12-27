@@ -173,7 +173,8 @@ function M.import(file, opts)
 
   if opts.open ~= false then
     local bufnr = buffer_for(target)
-    if bufnr and vim.api.nvim_buf_is_loaded(bufnr) then
+    -- A link to a target that did not exist yet is only found now.
+    if bufnr and vim.api.nvim_buf_is_loaded(bufnr) and not vim.bo[bufnr].modified then
       vim.api.nvim_buf_call(bufnr, function() vim.cmd('silent! edit!') end)
     end
     local opened, msg = pcall(vim.cmd, 'edit ' .. vim.fn.fnameescape(target))
