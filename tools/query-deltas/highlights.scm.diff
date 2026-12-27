@@ -18,11 +18,13 @@
 <   (#match? @_heading.marker "^(######|======) +$"))
 ---
 >   (#match? @_heading.marker "^(######|[=][=][=][=][=][=]) +$"))
-104c104
+102a103
+> ; Before any other character the `=` is text, as in `|=SUM(A1)|`.
+104c105
 <   (#match? @markup.heading "^="))
 ---
->   (#match? @markup.heading "^[=]"))
-109c109
+>   (#match? @markup.heading "^[=]([ \t{<>?~]|$)"))
+109c110
 <   (#match? @_cell "^="))
 ---
->   (#match? @_cell "^[=]"))
+>   (#match? @_cell "^[=]([ \t{<>?~]|$)"))

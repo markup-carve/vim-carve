@@ -84,6 +84,17 @@ for [sigil, group] in [['|', 'carveLineBlock'], ['\', 'carveLocalHardBreak'], ['
         \ {2: group, 4: 'carveDivFence', 5: 'carveFigureGroupFence', 6: 'carveCaption'})
 endfor
 
+" Attributes and a comment may follow a row's last pipe; an escaped pipe ends none.
+for row in ['| a | b |{.red}', '| a | %% hi', '| a |{.x} %% hi', '| a |{t="x|y"}', '| a \\|', '||']
+  call s:check([row, '^ cap'], {1: 'carveTableSep', 2: 'carveCaption'})
+  call s:check(['text', row, '^ cap'], {2: 'carveTableSep', 3: 'carveCaption'})
+endfor
+for row in ['| a \|', '| a |%% hi', '| a | %% b | c', '| a |{x', '|']
+  call s:check([row, '^ cap'], {1: '', 2: ''})
+endfor
+call s:check(['| a |', '+ b |', '^ cap'], {2: 'carveTableContinuation', 3: 'carveCaption'})
+call s:check(['| a |', '+ b \|'], {2: ''})
+
 call s:check(['::: figure', '  - item', '  :::', '^ cap'],
       \ {3: 'carveFigureGroupFence', 4: 'carveCaption'})
 call s:check(['::: figure', '- item', '  ```text', '  payload', ':::', '^ cap'],
