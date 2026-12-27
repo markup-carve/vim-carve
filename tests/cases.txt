@@ -57,3 +57,19 @@ carveHeading2	== H
 -	_u_ text
 -	+ item
 carveRule	***
+
+# List markers (C2-B-036, C2-B-040): a lowercase letter or roman numeral takes
+# one space, an uppercase one with a dot takes two.
+carveListNumber	a. item
+carveListNumber	iv. item
+carveListNumber	mix) item
+carveListNumber	A) item
+carveListNumber	A.  item
+carveListNumber	123456789. item
+-	A. Smith
+-	IV. word
+-	1234567890. item
+-	iiii. item
+-	civil. item
+-	a.{_u_} [x] item
+carveListBullet	-{_k=1} item

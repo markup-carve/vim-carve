@@ -19,6 +19,15 @@ if exists('*GetCarveIndent')
   finish
 endif
 
+" The list markers of syntax/carve.vim, with the leading whitespace and the
+" required spaces.
+let s:lower = '\%(\l\|\%(\l\{2,9}[.)]\)\@=m\{0,3}\%(cm\|cd\|d\=c\{0,3}\)\%(xc\|xl\|l\=x\{0,3}\)\%(ix\|iv\|v\=i\{0,3}\)\)'
+let s:upper = '\%(\u\|\%(\u\{2,9}[.)]\)\@=M\{0,3}\%(CM\|CD\|D\=C\{0,3}\)\%(XC\|XL\|L\=X\{0,3}\)\%(IX\|IV\|V\=I\{0,3}\)\)'
+let s:marker_attr = '\%({ *\%([#.:]\|[[:alpha:]_][[:alnum:]_-]*=\|\a[[:alnum:]_-]*[ }]\@=\)[^}]*}\)\='
+let s:marker_one = '\%([-*]\|\%(\d\{1,9}\|' . s:lower . '\)[.)]\|' . s:upper . ')\|\.\)' . s:marker_attr
+let s:marker_two = s:upper . '\.' . s:marker_attr
+let s:item = '^\s*\%(' . s:marker_one . ' \+\|' . s:marker_two . '  \+\)\ze\S'
+
 function! GetCarveIndent() abort
   " Indentation is structure in lists, code and metadata, so `=` keeps the
   " indent of a line that has text. Only inserted lines get a computed one.
@@ -47,10 +56,7 @@ function! GetCarveIndent() abort
   endif
 
   " Continue inside a list item: align the body under the marker text.
-  " Markers: `-`, `*`, `1.`, `1)`, `a.`, `iv)`, a bare `.`, each with an
-  " optional glued attribute block (`-{.c} item`). `+` is not a bullet, and
-  " a letter or roman marker with a dot needs two spaces (`a.  item`).
-  let marker = matchstr(prev, '^\s*\%(\%([-*]\|\d\+[.)]\|\%(\a\|[ivxlcdmIVXLCDM]\+\))\|\.\)\%({[^}]*}\)\= \+\|\%(\a\|[ivxlcdmIVXLCDM]\+\)\.\%({[^}]*}\)\=  \+\)\ze\S')
+  let marker = matchstr(prev, s:item)
   if marker !=# ''
     " Width of the leading whitespace plus the marker plus following spaces.
     return strdisplaywidth(marker)

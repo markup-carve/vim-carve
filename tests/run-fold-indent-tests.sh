@@ -53,9 +53,17 @@ check_indent 'bullet' '- item' 2
 check_indent 'decimal' '1. item' 3
 check_indent 'bare dot' '. item' 2
 check_indent 'letter' 'a.  item' 4
-check_indent 'letter needs two spaces' 'A. Smith' 0
+check_indent 'lowercase letter' 'a. item' 3
+check_indent 'uppercase letter' 'A.  item' 4
+check_indent 'uppercase letter needs two spaces' 'A. Smith' 0
+check_indent 'roman dot' 'iv. item' 4
+check_indent 'ten digits' '1234567890. item' 0
+check_indent 'letters that are no numeral' 'iiii. item' 0
 check_indent 'roman paren' 'iv) item' 4
 check_indent 'glued attributes' '-{.c} item' 6
+check_indent 'braced underline is no attribute' 'a.{_u_} item' 0
+check_indent 'braces that are no attribute' '-{x^2} item' 0
+check_indent 'attribute key with an underscore' '-{_k=1} item' 8
 check_indent 'plus is not a bullet' '+ x' 0
 check_indent 'spaced break is not a bullet' '- - -' 0
 check_indent 'spaced star break is not a bullet' '* * *' 0

@@ -38,11 +38,19 @@ syntax keyword carveTodo contained TODO FIXME XXX NOTE
 " ---------------------------------------------------------------------------
 " Line shapes shared by the paragraph and list item contexts below.
 " ---------------------------------------------------------------------------
-" A list marker, with an optional glued attribute block (`-{.c} item`).
-" A letter or roman marker with a dot needs two spaces (carve#4828).
-let s:marker = '\%(\%([-*]\|\d\+[.)]\|\%(\a\|[ivxlcdmIVXLCDM]\+\))\|\.\)\%({[^}]*}\)\=\|\%(\a\|[ivxlcdmIVXLCDM]\+\)\.\%({[^}]*}\)\=\%(  \)\@=\)'
+" A list marker, with an optional glued attribute block (`-{.c} item`): one to
+" nine digits, a letter or a well-formed roman numeral (C2-B-036). Only an
+" uppercase one with a dot needs two spaces (C2-B-040). indent/carve.vim has
+" the same patterns. The braces are checked up to their first key only: the full
+" grammar of `s:attr_run` doubles the cost of an edit.
+let s:lower = '\%(\l\|\%(\l\{2,9}[.)]\)\@=m\{0,3}\%(cm\|cd\|d\=c\{0,3}\)\%(xc\|xl\|l\=x\{0,3}\)\%(ix\|iv\|v\=i\{0,3}\)\)'
+let s:upper = '\%(\u\|\%(\u\{2,9}[.)]\)\@=M\{0,3}\%(CM\|CD\|D\=C\{0,3}\)\%(XC\|XL\|L\=X\{0,3}\)\%(IX\|IV\|V\=I\{0,3}\)\)'
+let s:marker_attr = '\%({ *\%([#.:]\|[[:alpha:]_][[:alnum:]_-]*=\|\a[[:alnum:]_-]*[ }]\@=\)[^}]*}\)\='
+let s:marker_one = '\%([-*]\|\%(\d\{1,9}\|' . s:lower . '\)[.)]\|' . s:upper . ')\|\.\)' . s:marker_attr
+let s:marker_two = s:upper . '\.' . s:marker_attr
+let s:marker = '\%(' . s:marker_one . '\|' . s:marker_two . '\%(  \)\@=\)'
 " The list marker and task box a code fence may stand behind on its line.
-let s:fence_lead = '\%(' . s:marker . ' \+\%(\[[ xX_\/!>?-]\] \+\)\=\)\='
+let s:fence_lead = '\%(\%(' . s:marker_one . ' \|' . s:marker_two . '  \)\%( *\|\[[ xX_\/!>?-]\] \+\)\)\='
 let s:marker_line = '[ \t]*' . s:marker . ' \+\S'
 " A run of glued valid attribute blocks (C2-I-028 to C2-I-034). A bare key never
 " starts with `_` (C2-I-031), so `{_x}` is a braced underline, not a block.
@@ -162,10 +170,12 @@ syntax cluster carveQuoted contains=carveQuotedHeading,carveQuotedListMarker,car
 " paragraphs. Including it here painted a list marker on two shapes the engine
 " calls prose, and stole the table continuation row's marker - the one `+` line
 " that does open something (markup-carve/vim-carve#31).
-syntax match carveListBullet /^\s*[-*]\%({[^}]*}\)\= \+\S\@=/me=e-1 contains=carveInlineAttr
-syntax match carveListNumber /^\s*\%(\%(\d\+[.)]\|\%(\a\|[ivxlcdmIVXLCDM]\+\))\|\.\)\%({[^}]*}\)\= \+\|\%(\a\|[ivxlcdmIVXLCDM]\+\)\.\%({[^}]*}\)\=  \+\)\S\@=/me=e-1 contains=carveInlineAttr
-syntax match carveListTask   /^\s*[-*] \+\[[ xX\-_\/!>?]\]\ze \+[ \t]*\S/
-      \ contains=carveListBullet,carveTaskMark
+execute 'syntax match carveListBullet /^\s*[-*]' . s:marker_attr . ' \+\S\@=/me=e-1 contains=carveInlineAttr'
+execute 'syntax match carveListNumber /^\s*[-*]\@!' . s:marker . ' \+\S\@=/me=e-1 contains=carveInlineAttr'
+" A task box stands directly behind the required space of any marker (C2-B-046).
+execute 'syntax match carveListTask /^\s*\%(' . s:marker_one . ' \|' . s:marker_two . '  \)\[[ xX\-_\/!>?]\]\ze \+[ \t]*\S/'
+      \ . ' contains=carveListBullet,carveListNumber,carveTaskMark'
+unlet s:lower s:upper s:marker_attr s:marker_one s:marker_two
 syntax match carveTaskMark   /\[[ xX\-_\/!>?]\]/ contained
 
 " Definition lists: '::' term then ':' definition.

@@ -1139,7 +1139,7 @@ x->y a<-b <-> a<---b (tm)
 %%        ^ carveTable
 %%          ^ carveTable
 
-%% A letter or roman marker with a dot needs two spaces (carve#4828).
+%% An uppercase letter or roman marker with a dot needs two spaces (carve#4828).
 A. Smith wrote
 %%^^ (none)
 
@@ -1362,3 +1362,16 @@ a -<= b >=- c ->= d
 %%   ^^ carveTypography
 %%        ^^ carveTypography
 %%               ^^ carveTypography
+
+1. [x] ordered task
+%%^^ carveListNumber
+%%   ^^^ carveTaskMark
+
+-{.hi} [x] task with attributes
+%%       ^^^ carveTaskMark
+
+A.  [ ] task behind an uppercase letter
+%%    ^^^ carveTaskMark
+
+-  [x] two spaces make this text
+%%    ^ carveLink
