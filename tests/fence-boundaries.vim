@@ -139,6 +139,12 @@ call s:check(['- - ```js', '    x', '  - b', '', '# H'], {5: 'carveHeading1'})
 call s:check(['- ```', '  a', '  ```', '  ^ cap'], {4: 'carveListCaption'})
 call s:check(['- a', '', '  ::: |', '  x', '- b', '', '# H'], {5: 'carveListBullet', 7: 'carveHeading1'})
 
+call s:check(['- $$`oops', '- *b*', '  - $$`x', 'y`', '- c'],
+      \ {2: 'carveListBullet', 4: 'carveListMathDisplay', 5: 'carveListBullet'})
+call s:check(['- a', '', '  x `', '  ```', '  b', '  ```', '- c'],
+      \ {4: 'carveCodeFence', 6: 'carveCodeFence', 7: 'carveListBullet'})
+call s:check(['x `a ``` b', 'c` d', '', '# H'], {2: 'carveCode', 4: 'carveHeading1'})
+
 " A tilde run opens nothing, in a quote either.
 call s:check(['> ~~~', '> x', '> ~~~'], {1: 'carveBlockquote', 2: 'carveBlockquote'})
 

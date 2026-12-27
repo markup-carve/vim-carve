@@ -177,6 +177,9 @@ execute 'syntax region carveMathInline matchgroup=carveMathDelim'
 let s:math_display = ' matchgroup=carveMathDelim start=/\$\$' . s:run . '/ end=/' . s:run_end . '/'
       \ . ' end=/^\ze\%(\s*$\|' . s:interrupt('[ \t]*') . '\)/ keepend contains=@NoSpell'
 execute 'syntax region carveMathDisplay' . s:math_display
+" In a list the next marker ends the paragraph.
+execute 'syntax region carveListMathDisplay contained containedin=' . s:item_names . ',' . substitute(s:item_names, 'carveListItem', 'carveFigureItem', 'g')
+      \ . s:math_display . ' end=/^\ze' . s:marker_line . '/'
 
 " Inline literal: !`...` -- a `!` prefix on a verbatim span, mirroring the
 " $`...` math prefix. Renders as literal prose (no <code>). The `!` start is
@@ -401,10 +404,11 @@ let s:run_first = '\%(`\@1<!\|\%(\%(^\|[^\\]\)\\\%(\\\\\)*`\)\@20<=\)'
 execute 'syntax region carveCode matchgroup=carveDelim start=/\%#=1' . s:run_first . s:run_start . '/'
       \ . ' end=/' . s:run_end . '/ oneline keepend contains=@NoSpell'
 " A single-backtick span whose closer is on the next line.
-execute 'syntax region carveCode matchgroup=carveDelim start=/\%#=1' . s:run_first . '``\@!\%([^`\n]*\n[^`\n]*`\)\@=/'
-      \ . ' end=/`/ keepend contains=@NoSpell'
+let s:run_other = '\%([^`\n]\|``\+`\@!\)*'
+execute 'syntax region carveCode matchgroup=carveDelim start=/\%#=1' . s:run_first . '``\@!\%(' . s:run_other . '\n\%('
+      \ . s:interrupt('[ \t]*') . '\)\@!' . s:run_other . '``\@!\)\@=/ end=/`\@1<!``\@!/ keepend contains=@NoSpell'
 execute 'syntax match carveRawInline /\%#=1' . s:run_first . '\(`\+\)`\@!\%(' . s:run_close . '\)\@>{=[[:alnum:]_+-]\+}/ contains=@NoSpell'
-unlet s:run s:run_close s:run_start s:run_end s:run_first s:math_display
+unlet s:run s:run_close s:run_start s:run_end s:run_first s:run_other s:math_display
 
 " Links, autolinks, images, cross-refs, references.
 syntax region carveLink matchgroup=carveDelim start=/\[/ end=/\]/ oneline keepend
@@ -709,6 +713,7 @@ highlight default link carveCodeLabel      Identifier
 highlight default link carveMathBlock      Number
 highlight default link carveMathInline     Number
 highlight default link carveMathDisplay    Number
+highlight default link carveListMathDisplay carveMathDisplay
 highlight default link carveMathDelim      Delimiter
 highlight default link carveLiteralInline  String
 highlight default link carveLiteralDelim   Delimiter
