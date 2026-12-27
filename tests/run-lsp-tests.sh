@@ -18,7 +18,8 @@ fi
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "${WORK}"' EXIT
-mkdir -p "${WORK}/proj/docs"
+mkdir -p "${WORK}/proj/docs" "${WORK}/alone"
+touch "${WORK}/proj/proj.marker"
 git -C "${WORK}/proj" init -q .
 printf '# hi\n' > "${WORK}/proj/docs/a.crv"
 
@@ -52,6 +53,20 @@ if path == 'autocmd' then
     'expected the git root as root_dir, got ' .. tostring(cfg.root_dir))
   assert(cfg.settings and cfg.settings.carve ~= nil,
     'settings were not nested under the carve section')
+
+  -- 4. A buffer without a name is a single file too: it attaches in the
+  --    working directory, and without single_file_support only in a project.
+  local function unnamed(dir)
+    calls = {}
+    vim.cmd('cd ' .. dir)
+    vim.cmd('enew')
+    vim.cmd('set filetype=carve')
+    return calls[1] and calls[1].root_dir
+  end
+  assert(unnamed('${WORK}/alone') == '${WORK}/alone', 'an unnamed buffer did not attach')
+  require('carve.lsp').setup({ cmd = { 'sh' }, root_markers = { 'proj.marker' }, single_file_support = false })
+  assert(unnamed('${WORK}/alone') == nil, 'attached outside a project without single_file_support')
+  assert(unnamed('${WORK}/proj/docs') == '${WORK}/proj', 'an unnamed buffer in a project did not attach')
 end
 
 print('lsp tests ok (' .. path .. ')')

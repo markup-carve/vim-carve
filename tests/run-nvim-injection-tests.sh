@@ -162,6 +162,10 @@ run_case 'a crv fence does not crash, and injects carve where that is safe' \
   $'Hi\n\n```crv\n*bold*\n```\n' 1 "$want_self"
 run_case 'a raw carve block does not crash' \
   $'``` =carve\n*bold*\n```\n' 1 "$want_self"
+run_case 'raw inline carve does not crash' \
+  $'`*bold*`{=carve}\n' 1 "$want_self"
+run_case 'control: raw inline javascript is injected' \
+  $'`x`{=javascript}\n' 1 'javascript'
 
 # Every bundled query must compile against the pinned parser. A query naming a
 # node type the grammar no longer has (or does not have yet) fails here with

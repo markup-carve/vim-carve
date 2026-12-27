@@ -62,10 +62,10 @@ end
 
 local function find_root(bufnr, markers, single_file_support)
   local path = vim.api.nvim_buf_get_name(bufnr)
-  if path == '' then
-    return single_file_support and vim.uv ~= nil and vim.uv.cwd() or vim.fn.getcwd()
+  if path == '' and single_file_support then
+    return vim.fn.getcwd()
   end
-  local dir = vim.fs.dirname(path)
+  local dir = path == '' and vim.fn.getcwd() or vim.fs.dirname(path)
   -- vim.fs.find with upward is available from 0.8, which is this module's floor.
   local found = vim.fs.find(markers, { path = dir, upward = true, type = 'directory' })[1]
     or vim.fs.find(markers, { path = dir, upward = true })[1]
