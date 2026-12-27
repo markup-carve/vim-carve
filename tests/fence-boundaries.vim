@@ -28,6 +28,38 @@ for opener in ['::: figure', '::: figure {#f}', ':::figure{.wide}']
   endfor
 endfor
 
+" A verbatim span closes only at a run as long as its opener.
+function! s:column(lines, line, needle, expected) abort
+  silent %delete _
+  call setline(1, a:lines)
+  syntax sync fromstart
+  let col = stridx(getline(a:line), a:needle) + 1
+  " Vim resumes from the last column it looked at, also in a changed line.
+  call synID(a:line, 1, 1)
+  call assert_equal(a:expected, synIDattr(synID(a:line, col, 1), 'name'),
+        \ printf('%s in %s', a:needle, string(a:lines)))
+endfunction
+for [line, needle, group] in [
+      \ ['See ``*bold* /path/`` now', 'bold', 'carveCode'],
+      \ ['`a``b` *bold*', 'b`', 'carveCode'],
+      \ ['`a``b` *bold*', 'bold', 'carveBold'],
+      \ ['``` a *bold* ``', 'bold', 'carveBold'],
+      \ ['`a *bold*', 'bold', 'carveBold'],
+      \ ['$``a`*b*``', 'b*', 'carveMathInline'],
+      \ ['$$``a`*b*``', 'b*', 'carveMathDisplay'],
+      \ ['!``a`*b*``', 'b*', 'carveLiteralInline'],
+      \ ['!`a *bold*', 'bold', 'carveBold'],
+      \ ['`a` *bold* `b`{=html}', 'bold', 'carveBold'],
+      \ ['`a` *bold* `b`{=html}', 'html', 'carveRawInline'],
+      \ ['``a`b``{=html}', 'html', 'carveRawInline']]
+  call s:column([line], 1, needle, group)
+endfor
+call s:column(['x ``a', 'b`` *bold*'], 2, 'b`', 'carveCode')
+call s:column(['x ``a', 'b`` *bold*'], 2, 'bold', 'carveBold')
+call s:column(['$$`a', 'b', 'c` x'], 3, 'c`', 'carveMathDisplay')
+call s:check(['$$`oops', '', '# H'], {1: '', 3: 'carveHeading1'})
+call s:check(['$$`oops', '# x', '', '# H'], {2: '', 4: 'carveHeading1'})
+
 call s:check(['```php', 'echo "unfinished', '```', '# Heading'],
       \ {2: 'phpDefine', 3: 'carveCodeFence', 4: 'carveHeading1'})
 for [tag, payload] in [['php', "echo 'unfinished"], ['php', '/*'], ['php', '<<<TXT'], ['ts', '/*']]

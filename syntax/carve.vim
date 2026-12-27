@@ -163,17 +163,26 @@ syntax match carveDefBody /^:\s\+\S\@=.*$/ contained containedin=carveDefList co
 " Math spans: inline $`..` and display $$`..`  (the ```math BLOCK is
 " defined with the other fenced blocks, at the end of this file).
 " ---------------------------------------------------------------------------
-syntax region carveMathInline matchgroup=carveMathDelim
-      \ start=/\$`/ end=/`/ keepend oneline contains=@NoSpell
-syntax region carveMathDisplay matchgroup=carveMathDelim
-      \ start=/\$\$`/ end=/`/ keepend contains=@NoSpell
+" A verbatim span opens with a whole backtick run and closes at the next run of
+" the same length; without one the run is text (C2-I-014 to C2-I-017). The
+" lookahead reads one line break ahead, for display math to the paragraph end.
+" The NFA engine misses some matches that mix a lookbehind and a back reference.
+let s:run = '\z(\(`\+\)\)`\@!'
+let s:run_close = '`\@1<!\1`\@!'
+let s:run_start = s:run . '\%(.\{-}\%(\n.\{-}\)\=' . s:run_close . '\)\@='
+let s:run_para = s:run . '\%(\%(.*\n\%(\s*$\)\@!\)\{-}.\{-}' . s:run_close . '\)\@='
+let s:run_end = '`\@1<!\z1`\@!'
+execute 'syntax region carveMathInline matchgroup=carveMathDelim'
+      \ . ' start=/\%#=1\$' . s:run_start . '/ end=/' . s:run_end . '/ keepend contains=@NoSpell'
+execute 'syntax region carveMathDisplay matchgroup=carveMathDelim'
+      \ . ' start=/\%#=1\$\$' . s:run_para . '/ end=/' . s:run_end . '/ keepend contains=@NoSpell'
 
 " Inline literal: !`...` -- a `!` prefix on a verbatim span, mirroring the
 " $`...` math prefix. Renders as literal prose (no <code>). The `!` start is
 " leftmost, so it wins over carveCode (which starts at the backtick); carveImage
 " (!\[) is unaffected since the literal requires a backtick after the `!`.
-syntax region carveLiteralInline matchgroup=carveLiteralDelim
-      \ start=/!`/ end=/`/ oneline keepend contains=@NoSpell
+execute 'syntax region carveLiteralInline matchgroup=carveLiteralDelim'
+      \ . ' start=/\%#=1!' . s:run_start . '/ end=/' . s:run_end . '/ keepend contains=@NoSpell'
 
 " A run of glued valid attribute blocks (C2-I-028 to C2-I-034) and the opener
 " heads it may end (`code_fence_opener` and `div_opener` in the spec's
@@ -260,8 +269,9 @@ execute 'syntax region carveFigureGroup matchgroup=carveFigureGroupFence'
       \ . ' start=/^\s*\z(:\{3,}\)\%( *figure\s*$\|\ze *figure *' . s:attr_run . '\s*$\)/'
       \ . s:div_end . s:div_body . ' nextgroup=carveCaption skipnl'
 " Unclosed display math cannot cross a block interruption.
-syntax region carveMathDisplay contained containedin=carveFigureGroup,carveNestedDiv
-      \ matchgroup=carveMathDelim start=/\$\$`/ end=/`/ end=/^\ze\s*:\{3,}/ keepend contains=@NoSpell
+execute 'syntax region carveMathDisplay contained containedin=carveFigureGroup,carveNestedDiv'
+      \ . ' matchgroup=carveMathDelim start=/\%#=1\$\$' . s:run_para . '/ end=/' . s:run_end . '/'
+      \ . ' end=/^\ze\s*:\{3,}/ keepend contains=@NoSpell'
 unlet s:div_body s:div_end
 
 " ---------------------------------------------------------------------------
@@ -388,10 +398,11 @@ syntax match carveForcedStrike    /{\~[^{}]\+\~}/ contains=carveEscape
 syntax match carveForcedHighlight /{=[^{}]\+=}/   contains=carveEscape
 
 " Inline code (verbatim) and raw inline `code`{=html}.
-syntax region carveCode matchgroup=carveDelim start=/`/ end=/`/ oneline keepend contains=@NoSpell
-" A single-backtick span whose closer is on the next line.
-syntax region carveCode matchgroup=carveDelim start=/`\%([^`\n]*\n[^`\n]*`\)\@=/ end=/`/ keepend contains=@NoSpell
-syntax match carveRawInline /`[^`]*`{=[[:alnum:]_+-]\+}/ contains=@NoSpell
+" The lookbehind keeps the rest of an unmatched run from opening a shorter one.
+execute 'syntax region carveCode matchgroup=carveDelim start=/\%#=1\%(\\\@1<!`\)\@2<!' . s:run_start . '/'
+      \ . ' end=/' . s:run_end . '/ keepend contains=@NoSpell'
+execute 'syntax match carveRawInline /\%#=1\%(\\\@1<!`\)\@2<!\(`\+\)`\@!\%(.\{-}' . s:run_close . '\)\@>{=[[:alnum:]_+-]\+}/ contains=@NoSpell'
+unlet s:run s:run_close s:run_start s:run_para s:run_end
 
 " Links, autolinks, images, cross-refs, references.
 syntax region carveLink matchgroup=carveDelim start=/\[/ end=/\]/ oneline keepend
@@ -579,7 +590,7 @@ let s:leaf_ext = '::' . s:ext_name . '\[' . s:leaf_label . '\]\%({[^}]*}\)*\s*$'
 execute 'syntax match carveLeafExt /^\s*' . s:leaf_ext . '/ contains=carveLeafExtName,carveInlineAttr'
 execute 'syntax match carveLeafExtName /::\zs' . s:ext_name . '\ze\[/ contained'
 let s:para_skip = '\%(' . s:interrupt('') . '\|' . s:opener('') . '\|' . s:marker_line
-      \ . '\|\^ \+\S\|: \+\S\|+.*|\s*$\|!\[\|\$\$`\|' . s:snippet_def . '\|' . s:leaf_ext
+      \ . '\|\^ \+\S\|: \+\S\|+.*|\s*$\|!\[\|\$\$`[^`]*`\%({[^}]*}\)\=\s*$\|' . s:snippet_def . '\|' . s:leaf_ext
       \ . '\|{{ \+\$[A-Za-z0-9_][A-Za-z0-9_-]* \+}}\s*$\)'
 execute 'syntax region carveParagraph start=/^\%(' . s:para_skip . '\)\@!\ze\S/'
       \ . ' end=/^\ze\%(\s*$\|' . s:interrupt('[ \t]*') . '\)/'
