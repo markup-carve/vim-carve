@@ -406,13 +406,17 @@ execute 'syntax match carveBoldItalic `/\*\s\@!\%(\%(' . s:opaque . '\|[^*]\)\@>
 
 " Every table cell is inline content of its own (C2-B-223): a delimiter without
 " a closer in front of the next pipe is text. Defined after the emphasis rules
-" so it wins at the same column. The search stops after 200 steps to stay fast.
+" so it wins at the same column. Plain text is one step; a delimiter that has no
+" closer within 200 steps is text as well, so that it cannot leave the cell.
 for s:sigil in ['\*', '\/']
   let s:close = '\%(\S\@1<=' . s:sigil . '[[:alnum:]]\@!\)\@!'
-  execute 'syntax match carveTableText /\%#=1' . s:sigil . '\%(\%(' . s:cell_step
-        \ . '\%(' . s:close . s:cell_step . '\)\{,200}' . s:close . '\)\=|\)\@=/ contained'
+  let s:part = substitute(s:cell_part, '\V[^`|\\\\]\\+',
+        \ '\=''[^`|\\'' . s:sigil[1] . '']\+\|'' . s:sigil', '')
+  execute 'syntax match carveTableText /\%#=1' . s:sigil
+        \ . '\%(|\|' . s:part . '\%(\%(' . s:close . s:part . '\)\{,199}\)\@>'
+        \ . s:close . '\%(|\|' . s:part . '\)\)\@=/ contained'
 endfor
-unlet s:sigil s:close
+unlet s:sigil s:close s:part
 
 " Superscript / subscript: braced forms only, {^text^} and {,text,}.
 syntax match carveSuper /{\^[^{}]*\^}/ contains=carveEscape

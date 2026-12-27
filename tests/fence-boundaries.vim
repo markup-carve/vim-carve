@@ -244,6 +244,13 @@ for cell in [repeat('```` ', 400), repeat('*a ', 1600), repeat('*a ```` ', 400)]
   call assert_true(seconds < 4, printf('row of %s took %.1f s', cell[:7], seconds))
 endfor
 
+" A delimiter without a closer stays in its cell, however long the cell is.
+for text in ['*' . repeat('a', 300), '/' . repeat('a', 300), repeat('*a ', 300), repeat('/a ', 300)]
+  call s:check(['| ' . text . ' | b |', '# end' . text[0]], {2: 'carveHeading1'})
+endfor
+call s:check(['| *' . repeat('a', 500) . '* | b |'], {1: 'carveTableSep'})
+call assert_equal('carveBold', synIDattr(synID(1, 400, 1), 'name'))
+
 " A jump into a long code block sees its opener.
 silent %delete _
 call setline(1, ['```text'] + repeat(['x'], 450) + ['# in', '```', '', '# out'])
