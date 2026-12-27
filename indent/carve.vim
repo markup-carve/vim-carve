@@ -9,8 +9,11 @@ let b:did_indent = 1
 setlocal indentexpr=GetCarveIndent()
 setlocal indentkeys=!^F,o,O
 setlocal autoindent
+" Vim rewrites the leading whitespace even of a line that keeps its indent. A
+" tab in place of spaces breaks YAML frontmatter and changes code.
+setlocal preserveindent
 
-let b:undo_indent = 'setlocal indentexpr< indentkeys< autoindent<'
+let b:undo_indent = 'setlocal indentexpr< indentkeys< autoindent< preserveindent<'
 
 if exists('*GetCarveIndent')
   finish

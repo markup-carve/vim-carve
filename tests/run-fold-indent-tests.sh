@@ -61,12 +61,12 @@ check_indent 'spaced star break is not a bullet' '* * *' 0
 
 # Typed lines continue the item, both with `o` and with a split by <CR>.
 check_edit() {
-  local name="$1" keys="$2" before="$3" want="$4"
+  local name="$1" keys="$2" before="$3" want="$4" tabs="${5:-expandtab}"
   printf '%s\n' "$before" > "$work/edit.crv"
   "$vim_bin" -Nu NONE -es \
     --cmd "set rtp^=$root" \
     -c 'filetype indent on' \
-    -c "edit $work/edit.crv" -c 'set expandtab' \
+    -c "edit $work/edit.crv" -c "set $tabs" \
     -c "execute \"normal! $keys\"" -c 'wq' </dev/null >/dev/null 2>&1
   local got
   got="$(cat "$work/edit.crv")"
@@ -89,6 +89,9 @@ for doc in $'- a\n- b\n\n= Next' \
   check_edit 'reindent' 'gg=G' "$doc" "$doc"
   check_edit 'visual reindent' 'ggVG=' "$doc" "$doc"
 done
+mixed=$'---\na:\n        - b\n---\n\n```make\nall:\n\techo\n\t    x\n```'
+check_edit 'reindent keeps spaces' 'gg=G' "$mixed" "$mixed" noexpandtab
+check_edit 'reindent keeps tabs' 'gg=G' "$mixed" "$mixed" expandtab
 
 if ((${#fails[@]})); then
   printf 'fold/indent failures:\n'
