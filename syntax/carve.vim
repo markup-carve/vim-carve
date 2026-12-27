@@ -94,7 +94,7 @@ function! s:opener(i) abort
   return '\%(' . a:i . '>\%( \|$\)'
         \ . '\|' . a:i . ':: \+\S'
         \ . '\|' . a:i . '%%'
-        \ . '\|' . a:i . '\%({[^}]*}\|' . s:attr_run . '\)\s*$'
+        \ . '\|' . a:i . '{[^}]*}\s*$'
         \ . '\|' . a:i . '\*\=\[\^\=[^]]\+\]: '
         \ . '\|\%(#\{1,6}\|=\{1,6}\) \+\S'
         \ . '\)'
@@ -635,13 +635,14 @@ let s:leaf_label = '\%(' . s:leaf_flat . '\|\[' . s:leaf_nest . '*\]\)*'
 let s:leaf_ext = '::' . s:ext_name . '\[' . s:leaf_label . '\]\%({[^}]*}\)*\s*$'
 execute 'syntax match carveLeafExt /^\s*' . s:leaf_ext . '/ contains=carveLeafExtName,carveInlineAttr'
 execute 'syntax match carveLeafExtName /::\zs' . s:ext_name . '\ze\[/ contained'
-" An include that stands alone on its line is a block.
-let s:include_value = '\%("\%(\\.\|[^"\\]\)*"\|''\%(\\.\|[^''\\]\)*''\|[^ \t}"'']\+\)'
-let s:include = '{{ \+\%("[^"]*"\|[^#@}[:space:]"][^#@}[:space:]]*\)\%( *#[[:alpha:]_][[:alnum:]_-]*\)\='
-      \ . '\%( \+@[[:alpha:]_][[:alnum:]_-]*\%(:' . s:include_value . '\)\=\)* \+}}'
+" An include that stands alone on its line is a block (C2-B-201 to C2-B-204).
+let s:include_path = '\%("\%(\\.\|[^"\\]\)\+"\|\%u201c[^\u201d]\+\%u201d\|[^ \t#@}"\u201c]\+\)'
+let s:include_value = '\%("\%(\\.\|[^"\\]\)*"\|''\%(\\.\|[^''\\]\)*''\|[^@} \t"''][^@} \t]*\)'
+let s:include_options = '\%( *@\h[[:alnum:]_-]*\%(:' . s:include_value . '\)\=\)*'
+let s:include = '{{ \+' . s:include_path . s:include_options . '\%( *#\w[[:alnum:]_-]*\)\=' . s:include_options . ' \+}}'
 let s:para_skip = '\%(' . s:interrupt('') . '\|' . s:opener('') . '\|' . s:marker_line
       \ . '\|\^ \+\S\|: \+\S\|+' . s:row_cells . '\s*$\|!\[\|\$\$`[^`]\+`\%({[^}]*}\)\=\s*$\|' . s:snippet_def . '\|' . s:leaf_ext
-      \ . '\|{{ \+\$[A-Za-z0-9_][A-Za-z0-9_-]* \+}}\s*$\|' . s:include . '\s*$\)'
+      \ . '\|{{ \+\$[A-Za-z0-9_][A-Za-z0-9_-]* \+}}\s*$\|' . s:include . '\s*$\|' . s:attr_run . '\s*$\)'
 execute 'syntax region carveParagraph start=/^\%(' . s:para_skip . '\)\@!\ze\S/'
       \ . ' end=/^\ze\%(\s*$\|' . s:interrupt('[ \t]*') . '\)/'
       \ . ' keepend transparent contains=@carveInline,carveComment,carveMathDisplay,@Spell'

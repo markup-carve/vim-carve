@@ -1,4 +1,5 @@
 " Run with vim -Nu NONE --cmd 'set rtp^=.' -es -S tests/fence-boundaries.vim
+set encoding=utf-8
 syntax on
 setlocal syntax=carve
 
@@ -78,12 +79,13 @@ call s:check(['::: figure', '- a', 'lazy', '', ' :::', '^ cap', ':::', '^ outer'
 call s:check(['{{ a.crv }}', '# H'], {1: 'carveIncludeDelim', 2: 'carveHeading1'})
 call s:check(['{{ a.crv }} x', '# H'], {2: ''})
 call s:check(['{{ a }} and {{ b }}', '# H'], {2: ''})
-for line in ['{{ a b }}', '{{ #s }}', '{{ a @k: }}', '{_one_}{_two_}']
+for line in ['{{ a b }}', '{{ #s }}', '{{ a @k: }}', '{_one_}{_two_}', '{{ "" }}', '{{ a"b }}', '{{ a #s#t }}', '{{ a @k:v@ }}']
   call s:check([line, '# H'], {2: ''})
 endfor
-for line in ['{{ "a }} b.crv" }}', '{{ a.crv #s @k:"v w" @l }}', '{.a}{k="}"}']
+for line in ['{{ "a }} b.crv" }}', '{{ a.crv #s @k:"v w" @l }}', '{{ a@k:v#1 }}', '{{ "a\"b" }}', "{{ \u201ca b\u201d }}", "{{ a @k:don't }}", '{.a}{k="}"}']
   call s:check([line, '# H'], {2: 'carveHeading1'})
 endfor
+call s:check(['- a', '{.a}{.b}', 'text', '- b'], {4: 'carveListBullet'})
 call s:check(['{.a}{#x}', '# H'], {1: 'carveInlineAttr', 2: 'carveHeading1'})
 
 call s:check(['```ts', '/** @param foo */', '```'], {3: 'carveCodeFence'})
