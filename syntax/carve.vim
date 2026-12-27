@@ -52,10 +52,15 @@ let s:attr_part = '\%(#[[:alnum:]_-]\+\|\.[[:alnum:]_-]\+'
       \ . '\|[[:alpha:]][[:alnum:]_-]*\%(=' . s:attr_value . '\)\='
       \ . '\|_[[:alnum:]_-]*=' . s:attr_value . '\)'
 let s:attr_run = '\%({ *' . s:attr_part . '\%( \+' . s:attr_part . '\)* *}\)\+'
-" One step inside a cell: a pipe in an escape or a code span is no separator. An
-" unmatched backtick run is text. A run of three or more closes at the next such.
-let s:cell_step = '\%(\%(\\.\|`\{3,}\%([^`]\|``\=`\@!\)\+`\{3,}\|``\%([^`]\|``\@!\|`\{3,}\)\+```\@!'
-      \ . '\|`\%([^`]\|`\{2,}\)\+``\@!\|`\+\|[^`|\\]\)\@>\)'
+" One step inside a cell: a pipe in an escape or a code span is no separator. A
+" span of up to five backticks closes at a run of its length, any other run is
+" text. `s:interrupt` stands in patterns that use the back references themselves.
+let s:cell_step = '\%(\%(\\.\|'
+for s:n in range(1, 5)
+  let s:in = '`\@1<!`\{' . s:n . '}`\@!'
+  let s:cell_step .= s:in . '.\{-1,}' . s:in . '\|'
+endfor
+let s:cell_step .= '`\+\|[^`|\\]\)\@>\)'
 " A table row ends in an unescaped pipe, behind which only attribute blocks and
 " a `%%` comment may follow (C2-B-166 to C2-B-169).
 let s:row_cells = '\%(' . s:cell_step . '\||\)*|'
