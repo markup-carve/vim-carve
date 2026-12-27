@@ -135,6 +135,21 @@ target, reason = import.import('${WORK}/fresh.html')
 assert(target == '${WORK}/fresh.crv', tostring(reason))
 assert(vim.api.nvim_buf_get_lines(bak, 0, -1, false)[1] == 'unsaved', 'an unrelated buffer was reloaded')
 
+-- The same file under another path, by a linked folder or a hard link, is not.
+vim.loop.fs_symlink('${WORK}', '${WORK}/alias')
+vim.cmd('edit ${WORK}/linked.crv')
+vim.api.nvim_buf_set_lines(0, 0, -1, false, { 'typed' })
+os.rename('${WORK}/fresh.html', '${WORK}/linked.html')
+failed, reason = import.import('${WORK}/alias/linked.html', { force = true })
+assert(failed == nil and reason:match('unsaved'), tostring(reason))
+vim.cmd('bwipeout!')
+vim.loop.fs_link('${WORK}/linked.html', '${WORK}/hard.html')
+vim.cmd('edit ${WORK}/hard.html')
+vim.api.nvim_buf_set_lines(0, 0, -1, false, { 'typed' })
+failed, reason = import.import('${WORK}/linked.html', { force = true, open = false })
+assert(failed == nil and reason:match('unsaved'), tostring(reason))
+vim.cmd('bwipeout!')
+
 assert(vim.fn.exists(':CarveImport') == 2, ':CarveImport is not defined')
 print('import tests ok')
 LUA

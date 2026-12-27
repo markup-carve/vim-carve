@@ -60,32 +60,42 @@ end
 
 local uv = vim.uv or vim.loop
 
--- The buffer showing exactly `path`, or nil. bufnr() would also take the path
--- as a pattern and return `a.crv.bak` for `a.crv`.
+-- The buffer that shows `path`, or nil. bufnr() would also take the path as a
+-- pattern and return `a.crv.bak` for `a.crv`; bufadd() returns the buffer that
+-- bufexists() found.
 local function buffer_for(path)
-  local real = uv.fs_realpath(path)
-  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-    local name = vim.api.nvim_buf_get_name(buf)
-    if name ~= '' and (name == path or (real and uv.fs_realpath(name) == real)) then
-      return buf
-    end
-  end
+  return vim.fn.bufexists(path) == 1 and vim.fn.bufadd(path) or nil
 end
 
--- Create an empty file beside `target` under a name nothing else uses.
-local function create_temp(target)
+-- Write `data` beside `target`, under a name no other file has.
+local function write_temp(target, data)
+  local tmp, fd, err, code
   for i = 0, 99 do
-    local tmp = target .. '.carveimport' .. (i == 0 and '' or i)
-    local fd, err, code = uv.fs_open(tmp, 'wx', 438) -- 0666, reduced by the umask
-    if fd then
-      uv.fs_close(fd)
-      return tmp
-    end
-    if code ~= 'EEXIST' then
-      return nil, err
+    tmp = target .. '.carveimport' .. (i == 0 and '' or i)
+    fd, err, code = uv.fs_open(tmp, 'wx', 438) -- 0666, reduced by the umask
+    if fd or code ~= 'EEXIST' then
+      break
     end
   end
-  return nil, 'too many temporary files beside it'
+  if not fd then
+    return nil, err
+  end
+  local pos = 0
+  while pos < #data do
+    local written, write_err = uv.fs_write(fd, data:sub(pos + 1), pos)
+    if not written then
+      uv.fs_close(fd)
+      os.remove(tmp)
+      return nil, write_err
+    end
+    pos = pos + written
+  end
+  local closed, close_err = uv.fs_close(fd)
+  if not closed then
+    os.remove(tmp)
+    return nil, close_err
+  end
+  return tmp
 end
 
 --- Convert `file` (default: the current buffer's file) and open the result.
@@ -141,20 +151,13 @@ function M.import(file, opts)
   end
 
   -- Write beside the target and rename, so a failed write keeps the old file.
-  local tmp, err = create_temp(target)
-  if not tmp then
-    return fail('cannot write ' .. target .. ': ' .. tostring(err))
-  end
-  local fh
-  fh, err = io.open(tmp, 'wb')
-  local ok = fh and fh:write(stdout)
-  ok = fh and fh:close() and ok
+  local tmp, err = write_temp(target, stdout)
   -- vim.fn.rename, unlike os.rename, replaces an existing target on Windows.
-  if ok and vim.fn.rename(tmp, target) ~= 0 then
-    ok, err = false, 'rename failed'
-  end
-  if not ok then
+  if tmp and vim.fn.rename(tmp, target) ~= 0 then
     os.remove(tmp)
+    tmp, err = nil, 'rename failed'
+  end
+  if not tmp then
     return fail('cannot write ' .. target .. ': ' .. tostring(err))
   end
 
