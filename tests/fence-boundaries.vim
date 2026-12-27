@@ -89,7 +89,7 @@ for row in ['| a | b |{.red}', '| a | %% hi', '| a |{.x} %% hi', '| a |{t="x|y"}
   call s:check([row, '^ cap'], {1: 'carveTableSep', 2: 'carveCaption'})
   call s:check(['text', row, '^ cap'], {2: 'carveTableSep', 3: 'carveCaption'})
 endfor
-for row in ['| a \|', '| a |%% hi', '| a | %% b | c', '| a |{x', '|', '| a |  {.red}', '| a |{}']
+for row in ['| a \|', '| a |%% hi', '| ``a | %% x``', '| a | %% b | c', '| a |{x', '|', '| a |  {.red}', '| a |{}']
   call s:check([row, '^ cap'], {1: '', 2: ''})
 endfor
 call s:check(['| a |{t="x}y"}', '^ cap'], {2: 'carveCaption'})
@@ -102,6 +102,8 @@ for [line, needle, group] in [
       \ ['| a %% `x|y` hidden | *yes* |', 'hidden', 'carveTableComment'],
       \ ['| a %% `x|y` hidden | *yes* |', 'yes', 'carveBold'],
       \ ['| *a `x` | `y` b* |', 'b*', 'carveTable'],
+      \ ['| *a ``x|y`` b* |', 'b*', 'carveBold'],
+      \ ['| a %% x ` y | ``z`` *yes* |', 'yes', 'carveBold'],
       \ ['| a | %% see `x`', 'see', 'carveTableComment'],
       \ ['| *hello|* |', 'hello', 'carveTable']]
   call s:column([line], 1, needle, group)

@@ -52,12 +52,14 @@ let s:attr_part = '\%(#[[:alnum:]_-]\+\|\.[[:alnum:]_-]\+'
       \ . '\|[[:alpha:]][[:alnum:]_-]*\%(=' . s:attr_value . '\)\='
       \ . '\|_[[:alnum:]_-]*=' . s:attr_value . '\)'
 let s:attr_run = '\%({ *' . s:attr_part . '\%( \+' . s:attr_part . '\)* *}\)\+'
+" One step inside a cell: a pipe in an escape or a code span is no separator. An
+" unmatched backtick run is text. A run of three or more closes at the next such.
+let s:cell_step = '\%(\%(\\.\|`\{3,}\%([^`]\|``\=`\@!\)\+`\{3,}\|``\%([^`]\|``\@!\|`\{3,}\)\+```\@!'
+      \ . '\|`\%([^`]\|`\{2,}\)\+``\@!\|`\+\|[^`|\\]\)\@>\)'
 " A table row ends in an unescaped pipe, behind which only attribute blocks and
 " a `%%` comment may follow (C2-B-166 to C2-B-169).
-let s:row_cells = '\%(\\.\|[^\\]\)*|'
-" One step inside a cell: an escape or a code span may hold a pipe.
-let s:cell_step = '\%(\%(\\.\|`[^`]*`\|[^|\\]\)\@>\)'
-let s:row = '|' . s:row_cells . '\%( \=' . s:attr_run . '\)\=\%(\s\+%%[^|`]*\%(`[^|`]*`[^|`]*\)*\)\=\s*$'
+let s:row_cells = '\%(' . s:cell_step . '\||\)*|'
+let s:row = '|' . s:row_cells . '\%( \=' . s:attr_run . '\)\=\%(\s\+%%[^|]*\)\=\s*$'
 " A list item region per marker column (`carveListItemN`, see below).
 let s:item_cols = range(0, 32)
 let s:item_names = join(map(copy(s:item_cols), '"carveListItem" . v:val'), ',')
@@ -430,7 +432,6 @@ for [s:group, s:not_at] in [['carveCodeLines', ''], ['carveCode', '\|' . s:marke
 endfor
 execute 'syntax match carveRawInline /\%#=1' . s:run_first . '\(`\+\)`\@!\%(' . s:run_close . '\)\@>{=[[:alnum:]_+-]\+}/ contains=@NoSpell'
 unlet s:run s:run_close s:run_start s:run_end s:run_first s:run_other s:group s:not_at s:math_display
-unlet s:run s:run_close s:run_start s:run_end s:run_first s:run_other s:where s:not_at s:math_display
 " A backtick run of a table row must close on it.
 syntax match carveTableText /\%#=1`\@1<!\(`\+\)`\@!\%(.\{-}`\@1<!\1`\@!\)\@!/ contained
 
