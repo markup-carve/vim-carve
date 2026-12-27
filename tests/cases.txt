@@ -71,3 +71,5 @@ carveListNumber	123456789. item
 -	1234567890. item
 -	iiii. item
 -	civil. item
+-	a.{_u_} [x] item
+carveListBullet	-{_k=1} item

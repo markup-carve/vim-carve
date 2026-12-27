@@ -41,15 +41,16 @@ syntax keyword carveTodo contained TODO FIXME XXX NOTE
 " A list marker, with an optional glued attribute block (`-{.c} item`): one to
 " nine digits, a letter or a well-formed roman numeral (C2-B-036). Only an
 " uppercase one with a dot needs two spaces (C2-B-040). indent/carve.vim has
-" the same patterns.
+" the same patterns. The braces are checked up to their first key only: the full
+" grammar of `s:attr_run` doubles the cost of an edit.
 let s:lower = '\%(\l\|\%(\l\{2,9}[.)]\)\@=m\{0,3}\%(cm\|cd\|d\=c\{0,3}\)\%(xc\|xl\|l\=x\{0,3}\)\%(ix\|iv\|v\=i\{0,3}\)\)'
 let s:upper = '\%(\u\|\%(\u\{2,9}[.)]\)\@=M\{0,3}\%(CM\|CD\|D\=C\{0,3}\)\%(XC\|XL\|L\=X\{0,3}\)\%(IX\|IV\|V\=I\{0,3}\)\)'
-let s:marker_attr = '\%({[^}]*}\)\='
+let s:marker_attr = '\%({ *\%([#.:]\|[[:alpha:]_][[:alnum:]_-]*=\|\a[[:alnum:]_-]*[ }]\@=\)[^}]*}\)\='
 let s:marker_one = '\%([-*]\|\%(\d\{1,9}\|' . s:lower . '\)[.)]\|' . s:upper . ')\|\.\)' . s:marker_attr
 let s:marker_two = s:upper . '\.' . s:marker_attr
 let s:marker = '\%(' . s:marker_one . '\|' . s:marker_two . '\%(  \)\@=\)'
 " The list marker and task box a code fence may stand behind on its line.
-let s:fence_lead = '\%(' . s:marker . ' \+\%(\[[ xX_\/!>?-]\] \+\)\=\)\='
+let s:fence_lead = '\%(\%(' . s:marker_one . ' \|' . s:marker_two . '  \)\%( *\|\[[ xX_\/!>?-]\] \+\)\)\='
 let s:marker_line = '[ \t]*' . s:marker . ' \+\S'
 " A run of glued valid attribute blocks (C2-I-028 to C2-I-034). A bare key never
 " starts with `_` (C2-I-031), so `{_x}` is a braced underline, not a block.

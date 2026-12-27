@@ -134,6 +134,8 @@ endfor
 call s:check(['- ```js', '  /*', '  ```', '# H'], {3: 'carveCodeFence', 4: 'carveHeading1'})
 call s:check(['- ```', '  a', '', '  b', '- z', '', '# H'],
       \ {4: 'carveCodeBlock', 5: 'carveListBullet', 7: 'carveHeading1'})
+call s:check(['-  [x] ```', '  *a*', '', '# H'], {4: 'carveHeading1'})
+call s:column(['-  [x] ```', '  *a*'], 2, 'a', 'carveBold')
 call s:check(['e.g. ```', '', '# H'], {3: 'carveHeading1'})
 call s:check(['- a ``` b', '', '# H'], {3: 'carveHeading1'})
 
