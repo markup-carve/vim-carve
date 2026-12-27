@@ -208,14 +208,19 @@ syntax region carveLineBlockBody transparent keepend matchgroup=carveLineBlock
       \ start=/^\s*\z(:\{3,}\) \+|\s*$/ matchgroup=carveDivFence end=/^\s*\z1:*\s*$/
       \ contains=@carveInline,carveCommentBlock,carveMathDisplay,@Spell
 " Inside a list item, a comment or line block that is still open ends with the
-" item. A bare closer of the comment may stand at any indent (C2-B-109), and its
-" body may be indented less than its opener.
-let s:item_hosts = ' containedin=' . s:item_names . ',' . substitute(s:item_names, 'carveListItem', 'carveFigureItem', 'g')
-execute 'syntax region carveLineBlockBody contained transparent keepend matchgroup=carveLineBlock' . s:item_hosts
-      \ . ' start=/^\z(\s\+\)\z(:\{3,}\) \+|\s*$/ matchgroup=carveDivFence end=/^\s*\z2:*\s*$/'
-      \ . ' end=/^\ze\%(\z1\)\@!\s*\S/ contains=@carveInline,carveCommentBlock,carveMathDisplay,@Spell'
-execute 'syntax region carveListCommentBlock contained matchgroup=carveCommentFence' . s:item_hosts
-      \ . ' start=/^\s\+\z(%\{3,}\).*$/ end=/^\s*\z1%*\s*$/ end=/^\ze\%(\z1%*\s*$\)\@!\S/ contains=carveTodo,@Spell'
+" item, at a line that is not indented past the marker. A bare closer of the
+" comment may stand at any indent (C2-B-109).
+for s:n in s:item_cols
+  let s:host = ' containedin=carveListItem' . s:n . ',carveFigureItem' . s:n
+  let s:left = '\ze \{0,' . s:n . '}\S/'
+  execute 'syntax region carveLineBlockBody contained transparent keepend matchgroup=carveLineBlock' . s:host
+        \ . ' start=/^\s\+\z(:\{3,}\) \+|\s*$/ matchgroup=carveDivFence end=/^\s*\z1:*\s*$/ end=/^' . s:left
+        \ . ' contains=@carveInline,carveCommentBlock,carveMathDisplay,@Spell'
+  execute 'syntax region carveListCommentBlock contained matchgroup=carveCommentFence' . s:host
+        \ . ' start=/^\s\+\z(%\{3,}\).*$/ end=/^\s*\z1%*\s*$/ end=/^\%(\s*\z1%*\s*$\)\@!' . s:left
+        \ . ' contains=carveTodo,@Spell'
+endfor
+unlet s:host s:left
 syntax match carveLocalHardBreak /^\s*:\{3,} \+\\\s*$/
 
 " The FENCED BLOCK QUOTE (`::: >`) is the third member of that family

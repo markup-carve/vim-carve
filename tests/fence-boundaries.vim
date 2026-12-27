@@ -89,6 +89,9 @@ call s:check(['- a', '', '  %%%', ' # hidden', '  %%%', '- b'],
 call s:check(['::: |', '  %%%', '*x*', '%%%', '*y*', ':::'],
       \ {3: 'carveCommentBlock', 4: 'carveCommentFence', 5: 'carveDelim'})
 call s:check(['::: figure', '- a', '', '  ::: |', '  x', '- b', ':::'], {6: 'carveListBullet'})
+call s:check(['::: figure', '- a', '', '  ::: |', ' - x', '- b', ':::'], {5: 'carveFigureGroup', 6: 'carveListBullet'})
+call s:check(['- a', '', '  - b', '', '    %%% x', '   y', '  - c', '- d'],
+      \ {6: 'carveListCommentBlock', 7: 'carveListBullet', 8: 'carveListBullet'})
 call s:check(['- ```', '  a', '  ```', '^ cap'], {4: ''})
 call s:check(['- - ```js', '    x', '  - b', '', '# H'], {5: 'carveHeading1'})
 call s:check(['- ```', '  a', '  ```', '  ^ cap'], {4: 'carveListCaption'})
