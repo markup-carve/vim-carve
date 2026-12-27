@@ -32,6 +32,8 @@ pcall(function()
       node = node[#node]
     end
     local lang = node and vim.treesitter.get_node_text(node, source):lower()
+    -- An inline raw attribute arrives whole, as `{=carve}`.
+    lang = lang and lang:gsub('^{=(.*)}$', '%1')
     return lang ~= 'carve' and lang ~= 'crv'
   end, { force = true })
 end)
