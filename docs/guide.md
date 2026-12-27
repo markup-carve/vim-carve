@@ -388,7 +388,7 @@ The language server for 0.2 is carve-lsp 0.2
 | Global                | Default | Effect                                  |
 |-----------------------|---------|-----------------------------------------|
 | `g:carve_conceal`     | `0`     | `conceallevel=2` to hide markup delims. |
-| `g:carve_folding`     | `0`     | Fold by ATX heading level.              |
+| `g:carve_folding`     | `0`     | Fold by heading level (`=` or `#`).     |
 | `g:carve_command`     | `'carve'` | CLI used by `:CarveImport` (string or list). |
 
 `g:carve_fenced_languages` lists the fence tags whose body gets that language's

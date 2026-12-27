@@ -14,7 +14,8 @@ pass=0
 # A `#` line opens a fold only when it is a heading: not inside a code block or
 # a comment block, and not with seven or more `#`.
 printf '%s\n' '# Title' '' 'text' '' '```bash' '## not a heading' '```' '' \
-  '%%%' '### hidden heading' '%%%' '' '####### seven' '' '## Two' > "$work/fold.crv"
+  '%%%' '### hidden heading' '%%%' '' '####### seven' '' '## Two' '' \
+  '=== Three' '' '=# mixed' '' '```' '= code' '```' '' '= One' > "$work/fold.crv"
 "$vim_bin" -Nu NONE -es \
   --cmd "set rtp^=$root" \
   --cmd 'let g:carve_folding = 1' \
@@ -23,7 +24,7 @@ printf '%s\n' '# Title' '' 'text' '' '```bash' '## not a heading' '```' '' \
   -c "call writefile(map(range(1, line('$')), 'foldlevel(v:val)'), '$work/out')" \
   -c 'qa!' </dev/null >/dev/null 2>&1
 got="$(tr '\n' ' ' < "$work/out")"
-want='1 1 1 1 1 1 1 1 1 1 1 1 1 1 2 '
+want='1 1 1 1 1 1 1 1 1 1 1 1 1 1 2 2 3 3 3 3 3 3 3 3 1 '
 if [[ "$got" == "$want" ]]; then
   pass=$((pass + 1))
 else
