@@ -1066,7 +1066,7 @@ run/ and `code
 
 a `code
 span` b
-%%^^^^ carveCode
+%%^^^^ carveCodeNext
 
 %% Arrows: `=>` is literal, `-->` and `==>` convert, (C) and (c) do not
 %% (carve#4808).
@@ -1157,10 +1157,9 @@ a.  item
 %%                 ^ carveBold
 
 | `open | *b* |
-%%  ^ carveTableText
-%%   ^^^^ carveTable
+%%  ^^^^^ carveTable
 | next` | *b* |
-%%      ^ carveTableText
+%%      ^ carveTable
 %%           ^ carveBold
 
 | a |=SUM(A1)|= b |=<c |
