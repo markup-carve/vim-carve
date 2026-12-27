@@ -68,10 +68,12 @@ for s:n in range(1, 9)
   let s:in = '`\{' . s:n . '}`\@!'
   let s:cell_step .= s:in . '.\{-1,}`\@1<!' . s:in . '\|'
 endfor
+" `s:cell_part` takes plain text as a whole, which a long row needs.
+let s:cell_part = s:cell_step . '`\+\|[^`|\\]\+\)\@>\)'
 let s:cell_step .= '`\+\|[^`|\\]\)\@>\)'
 " A table row ends in an unescaped pipe, behind which only attribute blocks and
 " a `%%` comment may follow (C2-B-166 to C2-B-169).
-let s:row_cells = '\%(' . s:cell_step . '\||\)*|'
+let s:row_cells = '\%(' . s:cell_part . '\||\)*|'
 let s:row = '|' . s:row_cells . '\%( \=' . s:attr_run . '\)\=\%(\s\+%%[^|]*\)\=\s*$'
 " A list item region per marker column (`carveListItemN`, see below).
 let s:item_cols = range(0, 32)
@@ -312,7 +314,7 @@ syntax match carveTableHeader /|=\ze[ \t{<>?~|]/ contained
 " token (`|={>} a |`, `|{< .x} b |`). A glued `|=<` is cell text (U-056).
 syntax match carveTableCellAttr /\%(|=\=\)\@<={[^}]*}/ contained
 " A comment hides the rest of its cell only.
-execute 'syntax match carveTableComment /[ \t]\zs%%' . s:cell_step . '*/ contained contains=carveTodo,@Spell'
+execute 'syntax match carveTableComment /[ \t]\zs%%' . s:cell_part . '*/ contained contains=carveTodo,@Spell'
 " A GFM separator row is an ordinary row in Carve 0.2 (U-055).
 
 " A TABLE CONTINUATION ROW: `+` then cells, ending in a pipe
@@ -433,8 +435,9 @@ syntax match carveForcedStrike    /{\~[^{}]\+\~}/ contains=carveEscape
 syntax match carveForcedHighlight /{=[^{}]\+=}/   contains=carveEscape
 
 " Inline code (verbatim) and raw inline `code`{=html}.
-" Behind a backtick only an escaped one lets a run start.
-let s:run_first = '\%(`\@1<!\|\%(\%(^\|[^\\]\)\\\%(\\\\\)*`\)\@20<=\)'
+" Behind a backtick only an escaped one lets a run start. The check is atomic, so
+" it comes before a look at the next line.
+let s:run_first = '\%(`\@1<!\|\%(\%(^\|[^\\]\)\\\%(\\\\\)*`\)\@20<=\)\@>'
 execute 'syntax region carveCode matchgroup=carveDelim start=/\%#=1' . s:run_first . s:run_start . '/'
       \ . ' end=/' . s:run_end . '/ oneline keepend contains=@NoSpell'
 " A single-backtick span whose closer is on the next line. A list marker there
