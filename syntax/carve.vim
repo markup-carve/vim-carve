@@ -14,7 +14,9 @@ endif
 let s:save_cpo = &cpo
 set cpo&vim
 
-syntax sync minlines=50
+" A sync start inside a fence reads its closer as an opener. From the start of
+" the file would be exact, but a jump in a large document then takes seconds.
+syntax sync minlines=1000
 " A lone `+` reads the line below it, so an edit there redraws it too.
 syntax sync linebreaks=1
 syntax spell toplevel
@@ -26,12 +28,10 @@ syntax spell toplevel
 " after a SPACE. Glued (`50%% off`) or after a tab it is literal text.
 syntax match carveComment /\%(^[ \t]*\| \)\zs%%.*$/ contains=carveTodo,@Spell
 syntax match carveTrailingComment / \zs%%.*$/ contained contains=carveTodo,@Spell
-" A %%% fence line is a delimiter plus an insignificant tail (spec PART 9 S28):
-" only the leading run of % is structural, so `%%% TODO` opens and `%%% end`
-" closes, and `%%% html` is a comment rather than a raw block. \z( \) captures
-" the opener width so \z1 closes on the SAME width, letting %%%% nest %%%.
+" `%%% TODO` opens a comment block. Only a bare run of at least the opener's
+" length closes it (C2-B-109, C2-B-110).
 syntax region carveCommentBlock matchgroup=carveCommentFence
-      \ start=/^\s*\z(%\{3,}\).*$/ end=/^\s*\z1%\@!.*$/ contains=carveTodo,@Spell
+      \ start=/^\s*\z(%\{3,}\).*$/ end=/^\s*\z1%*\s*$/ contains=carveTodo,@Spell
 syntax keyword carveTodo contained TODO FIXME XXX NOTE
 
 " ---------------------------------------------------------------------------
@@ -40,6 +40,8 @@ syntax keyword carveTodo contained TODO FIXME XXX NOTE
 " A list marker, with an optional glued attribute block (`-{.c} item`).
 " A letter or roman marker with a dot needs two spaces (carve#4828).
 let s:marker = '\%(\%([-*]\|\d\+[.)]\|\%(\a\|[ivxlcdmIVXLCDM]\+\))\|\.\)\%({[^}]*}\)\=\|\%(\a\|[ivxlcdmIVXLCDM]\+\)\.\%({[^}]*}\)\=\%(  \)\@=\)'
+" The list markers and task box a code fence may stand behind on its line.
+let s:fence_lead = '\%(' . s:marker . ' \+\%(\[[ xX_\/!>?-]\] \+\)\=\)*'
 let s:marker_line = '[ \t]*' . s:marker . ' \+\S'
 " A list item region per marker column (`carveListItemN`, see below).
 let s:item_cols = range(0, 32)
@@ -184,7 +186,7 @@ let s:attr_run = '\%({ *' . s:attr_part . '\%( \+' . s:attr_part . '\)* *}\)\+'
 let s:title = '"\%([^"\\]\|\\.\)*"'
 let s:label = '\[[^]]*\]'
 let s:tail = '\%( \+' . s:title . '\)\=\%( \+' . s:label . '\)\= *'
-let s:code_head = '^\s*`\{3,}\%([^`]*`\)\@! \=\%([#+./[:alnum:]_-]\+' . s:tail
+let s:code_head = '^\s*' . s:fence_lead . '`\{3,}\%([^`]*`\)\@! \=\%([#+./[:alnum:]_-]\+' . s:tail
       \ . '\|' . s:title . '\%( \+' . s:label . '\)\= *\|' . s:label . ' *\)\='
 let s:div_head = '^\%([ \t]*> \)*[ \t]*:\{3,}\%( *[[:alnum:]_-]\+' . s:tail
       \ . '\| \+' . s:title . '\%( \+' . s:label . '\)\= *\| \+' . s:label . ' *\| \+\)'
@@ -199,7 +201,11 @@ syntax match carveDivTitle /"\%([^"\\]\|\\.\)*"/ contained
 syntax match carveDivLabel /\[[^]]*\]/ contained
 
 " Sigil openers take priority over the generic div fence.
-syntax match carveLineBlock      /^\s*:\{3,} \+|\s*$/
+" The body of a line block is opaque to block openers (C2-B-123). An unclosed
+" one inside a list item ends with the item.
+syntax region carveLineBlockBody transparent matchgroup=carveLineBlock
+      \ start=/^\z(\s*\)\z(:\{3,}\) \+|\s*$/ matchgroup=carveDivFence end=/^\s*\z2:*\s*$/
+      \ end=/^\ze\%(\z1\)\@!\s*\S/ contains=@carveInline,carveCommentBlock,carveMathDisplay,@Spell
 syntax match carveLocalHardBreak /^\s*:\{3,} \+\\\s*$/
 
 " The FENCED BLOCK QUOTE (`::: >`) is the third member of that family
@@ -621,7 +627,9 @@ syntax match carveAbbrDef  /^\s*\*\[[^]]\+\]: .*$/  contains=carveAbbrLabel
 " in Carve 0.2 (U-044, U-045).
 syntax match carveRule /^\s*\*\{3,}\s*$/
 
+let b:carve_fence_lead = s:fence_lead
 execute 'source ' . fnameescape(expand('<sfile>:p:h') . '/carve-fences.vim')
+unlet b:carve_fence_lead
 
 " Frontmatter, only at the very top of the file: --- / ---toml / ---json.
 " It is defined at the end of this file.

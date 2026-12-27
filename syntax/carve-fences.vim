@@ -32,6 +32,7 @@ let s:fenced_default = [
 " body without the opener would read as HTML; its own top cluster takes the code.
 let s:fenced_extra = {'php': ',@phpClTop'}
 let s:fenced_included = {}
+let s:list_tags = [['csv', 'csv'], ['tsv', 'tsv']]
 for s:entry in get(g:, 'carve_fenced_languages', s:fenced_default)
   let s:tag = matchstr(s:entry, '^[^=]*')
   let s:lang = matchstr(s:entry, '[^=]*$')
@@ -62,6 +63,7 @@ for s:entry in get(g:, 'carve_fenced_languages', s:fenced_default)
     continue
   endif
   let s:pat = escape(s:tag, '\/.*$^~[]')
+  call add(s:list_tags, [s:pat, s:lang])
   for [s:run, s:more] in [['`\{3,}', '`*']]
     execute 'syntax region carveCodeBlock_' . s:lang
           \ . ' matchgroup=carveCodeFence'
@@ -171,7 +173,7 @@ for [s:tag, s:items] in [['csv', 'carveCsvField,carveCsvSeparator,carveCsvString
         \ . ' start=/^/ end=/\%$/ contained transparent contains=' . s:items . ',@NoSpell'
 endfor
 unlet! s:tag s:items s:run s:more
-syntax sync minlines=50
+syntax sync minlines=1000
 
 " The info string after the opening delimiter. Defined after the included
 " languages so it wins the tie at the start of the opener's info string.
@@ -180,8 +182,8 @@ syntax sync minlines=50
 " a quoted string in the code as a fence title. Its pattern is anchored behind
 " a delimiter run, so it stays put even where something reaches it anyway.
 " Reject payload positions in constant time before checking the full opener.
-syntax match carveCodeInfo /`\@1<=\%(^\s*`\{3,}\)\@<=[^`].*$/ contained
-      \ contains=carveCodeLang,carveRawFormat,carveCodeTitle,carveCodeLabel,carveOpenerAttr
+execute 'syntax match carveCodeInfo /`\@1<=\%(^\s*' . b:carve_fence_lead . '`\{3,}\)\@<=[^`].*$/ contained'
+      \ . ' contains=carveCodeLang,carveRawFormat,carveCodeTitle,carveCodeLabel,carveOpenerAttr'
 syntax match carveCodeLang   /[[:alnum:]_+\/-]\+/ contained
 syntax match carveRawFormat  /=\zs[[:alnum:]_+\/-]\+/ contained
 syntax match carveCodeTitle  /"\%([^"\\]\|\\.\)*"/ contained
@@ -203,9 +205,27 @@ syntax region carveMathBlock
       \ end=/^\s*\z1`*\s*$/ keepend contains=carveCodeInfo,carveCodeBody
       \ nextgroup=carveCaption skipnl
 
+" The same fences directly behind list markers (C2-B-057). An unclosed one ends
+" with its item, at a line that is not indented past the first marker.
+function! s:ListFence(group, tail, body) abort
+  execute 'syntax region ' . a:group . ' matchgroup=carveCodeFence'
+        \ . ' start=/ \@1<=\%(^\z(\s*\)' . b:carve_fence_lead . '\)\@<=\z(`\{3,}\)' . a:tail . '/'
+        \ . ' end=/^\s*\z2`*\s*$/ end=/^\ze\%(\z1\s\)\@!\s*\S/'
+        \ . ' keepend contains=carveCodeInfo,' . a:body
+endfunction
+let s:plain = '\%([^`]*`\)\@!'
+call s:ListFence('carveCodeBlock', s:plain, 'carveCodeBody')
+for [s:pat, s:lang] in s:list_tags
+  call s:ListFence('carveCodeBlock_' . s:lang, s:plain . '\ze \=' . s:pat . '\%(\s\|{\|$\)',
+        \ 'carveCodeBody_' . s:lang)
+endfor
+call s:ListFence('carveRawBlock', '\ze\s*=[[:alnum:]_+\/-]\+\s*$', 'carveCodeBody')
+call s:ListFence('carveMathBlock', '\zemath\s*$', 'carveCodeBody')
+unlet! s:plain s:pat s:lang s:list_tags
+
 " A fence inside a quote. Its body stays code, and it closes on a fence line
 " at the same quote depth, or where that quote ends.
-for [s:run, s:more] in [['`\{3,}', '`*'], ['\~\{3,}', '\~*']]
+for [s:run, s:more] in [['`\{3,}', '`*']]
   execute 'syntax region carveQuotedCodeBlock matchgroup=carveCodeFence'
         \ . ' start=/^\z([ \t]*>\%( [ \t]*>\)*\) [ \t]*\z(' . s:run . '\).*$/'
         \ . ' end=/^\z1\%( [ \t]*\)\=\z2' . s:more . '\s*$/'
