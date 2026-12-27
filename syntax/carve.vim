@@ -26,9 +26,9 @@ syntax spell toplevel
 " Comments: %% line, text %% trailing, and %%% ... %%% fenced block.
 " ---------------------------------------------------------------------------
 " A `%%` opens a comment at the start of a line (after any indentation) or
-" after a SPACE. Glued (`50%% off`) or after a tab it is literal text.
-syntax match carveComment /\%(^[ \t]*\| \)\zs%%.*$/ contains=carveTodo,@Spell
-syntax match carveTrailingComment / \zs%%.*$/ contained contains=carveTodo,@Spell
+" after a space or a tab. Glued (`50%% off`) it is literal text.
+syntax match carveComment /\%(^[ \t]*\|[ \t]\)\zs%%.*$/ contains=carveTodo,@Spell
+syntax match carveTrailingComment /[ \t]\zs%%.*$/ contained contains=carveTodo,@Spell
 " `%%% TODO` opens a comment block. Only a bare run of at least the opener's
 " length closes it (C2-B-109, C2-B-110).
 syntax region carveCommentBlock matchgroup=carveCommentFence
@@ -113,8 +113,8 @@ syntax match carveHeading6 /^\%(######\|======\) \+\S\@=.*$/ contains=@carveInli
 " ---------------------------------------------------------------------------
 " Block attributes: {#id .class key=value} on their own line.
 " ---------------------------------------------------------------------------
-syntax match carveBlockAttr /^\s*{[^}]*}\s*$/
-      \ contains=carveAttrId,carveAttrClass,carveAttrKey,carveAttrLang
+execute 'syntax match carveBlockAttr /^\s*\%({[^}]*}\|' . s:attr_run . '\)\s*$/'
+      \ . ' contains=carveAttrId,carveAttrClass,carveAttrKey,carveAttrLang'
 syntax match carveAttrId    /#[[:alnum:]_-]\+/ contained
 syntax match carveAttrClass /\.[[:alnum:]_-]\+/ contained
 syntax match carveAttrKey   /[[:alnum:]_-]\+=/  contained
@@ -599,7 +599,7 @@ execute 'syntax match carveOpenerAttr contained /\%(\%(' . s:code_head . '\)\|\%
 " A language tag has no length limit here (C2-I-030).
 syntax match carveOpenerAttrLang /\%({\| \)\@<=:\%([[:alnum:]]\+\%(-[[:alnum:]]\+\)*\)\=\%([ }]\)\@=/ contained
 execute 'syntax match carveOpenerAttrValue /=\@<=' . s:attr_value . '/ contained'
-unlet! s:attr_value s:attr_part s:attr_run s:title s:label s:tail s:code_head s:div_head
+unlet! s:attr_value s:attr_part s:title s:label s:tail s:code_head s:div_head
 
 " Inline cluster (note: no link inside link to avoid recursion).
 syntax cluster carveInlineNoLink contains=carveInclude,carveSnippetUse,carveItalic,carveBold,carveBoldItalic,carveSuper,carveSub,carveCode,carveCodeLines,carveLiteralInline,carveEscape,carveHardBreak,carveMention,carveTag,carveSymbol,carveTypography,carveForcedItalic,carveForcedBold,carveForcedUnderline,carveForcedStrike,carveForcedHighlight,carveAutolink,carveCrossRef,carveFootRef,carveMathInline,carveCitation,carveCallout
@@ -635,9 +635,14 @@ let s:leaf_label = '\%(' . s:leaf_flat . '\|\[' . s:leaf_nest . '*\]\)*'
 let s:leaf_ext = '::' . s:ext_name . '\[' . s:leaf_label . '\]\%({[^}]*}\)*\s*$'
 execute 'syntax match carveLeafExt /^\s*' . s:leaf_ext . '/ contains=carveLeafExtName,carveInlineAttr'
 execute 'syntax match carveLeafExtName /::\zs' . s:ext_name . '\ze\[/ contained'
+" An include that stands alone on its line is a block (C2-B-201 to C2-B-204).
+let s:include_path = '\%("\%(\\.\|[^"\\]\)\+"\|\%u201c[^\u201d]\+\%u201d\|[^ \t#@}"\u201c]\+\)'
+let s:include_value = '\%("\%(\\.\|[^"\\]\)*"\|''\%(\\.\|[^''\\]\)*''\|[^@} \t"''][^@} \t]*\)'
+let s:include_options = '\%( *@\h[[:alnum:]_-]*\%(:' . s:include_value . '\)\=\)*'
+let s:include = '{{ \+' . s:include_path . s:include_options . '\%( *#\w[[:alnum:]_-]*\)\=' . s:include_options . ' \+}}'
 let s:para_skip = '\%(' . s:interrupt('') . '\|' . s:opener('') . '\|' . s:marker_line
       \ . '\|\^ \+\S\|: \+\S\|+' . s:row_cells . '\s*$\|!\[\|\$\$`[^`]\+`\%({[^}]*}\)\=\s*$\|' . s:snippet_def . '\|' . s:leaf_ext
-      \ . '\|{{ \+\$[A-Za-z0-9_][A-Za-z0-9_-]* \+}}\s*$\)'
+      \ . '\|{{ \+\$[A-Za-z0-9_][A-Za-z0-9_-]* \+}}\s*$\|' . s:include . '\s*$\|' . s:attr_run . '\s*$\)'
 execute 'syntax region carveParagraph start=/^\%(' . s:para_skip . '\)\@!\ze\S/'
       \ . ' end=/^\ze\%(\s*$\|' . s:interrupt('[ \t]*') . '\)/'
       \ . ' keepend transparent contains=@carveInline,carveComment,carveMathDisplay,@Spell'
