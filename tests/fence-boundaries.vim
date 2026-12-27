@@ -54,11 +54,16 @@ for [line, needle, group] in [
       \ ['``a`b``{=html}', 'html', 'carveRawInline']]
   call s:column([line], 1, needle, group)
 endfor
-call s:column(['x ``a', 'b`` *bold*'], 2, 'b`', 'carveCode')
-call s:column(['x ``a', 'b`` *bold*'], 2, 'bold', 'carveBold')
+call s:column(['\\``a *bold*`'], 1, 'bold', 'carveBold')
+call s:column(['\`` a *bold* `'], 1, 'bold', 'carveCode')
+call s:column(['x `a', 'b` *bold*'], 2, 'b`', 'carveCode')
+call s:column(['x `a', 'b` *bold*'], 2, 'bold', 'carveBold')
 call s:column(['$$`a', 'b', 'c` x'], 3, 'c`', 'carveMathDisplay')
-call s:check(['$$`oops', '', '# H'], {1: '', 3: 'carveHeading1'})
-call s:check(['$$`oops', '# x', '', '# H'], {2: '', 4: 'carveHeading1'})
+call s:check(['$$`oops', '', '# H'], {3: 'carveHeading1'})
+call s:check(['$$`oops', '# x', '', '# H'], {4: 'carveHeading1'})
+call s:check(['  $$``a', '```', '``x``', '```', '# H'], {4: 'carveCodeFence', 5: 'carveHeading1'})
+call s:check(['$$``', 'a', '``', '^ cap'], {4: ''})
+call s:check(['$$`a`', '^ cap'], {2: 'carveCaption'})
 
 call s:check(['```php', 'echo "unfinished', '```', '# Heading'],
       \ {2: 'phpDefine', 3: 'carveCodeFence', 4: 'carveHeading1'})
