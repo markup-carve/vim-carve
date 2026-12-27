@@ -170,7 +170,7 @@ syntax cluster carveQuoted contains=carveQuotedHeading,carveQuotedListMarker,car
 " paragraphs. Including it here painted a list marker on two shapes the engine
 " calls prose, and stole the table continuation row's marker - the one `+` line
 " that does open something (markup-carve/vim-carve#31).
-syntax match carveListBullet /^\s*[-*]\%({[^}]*}\)\= \+\S\@=/me=e-1 contains=carveInlineAttr
+execute 'syntax match carveListBullet /^\s*[-*]' . s:marker_attr . ' \+\S\@=/me=e-1 contains=carveInlineAttr'
 execute 'syntax match carveListNumber /^\s*[-*]\@!' . s:marker . ' \+\S\@=/me=e-1 contains=carveInlineAttr'
 " A task box stands directly behind the required space of any marker (C2-B-046).
 execute 'syntax match carveListTask /^\s*\%(' . s:marker_one . ' \|' . s:marker_two . '  \)\[[ xX\-_\/!>?]\]\ze \+[ \t]*\S/'
