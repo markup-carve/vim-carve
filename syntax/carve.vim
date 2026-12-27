@@ -439,9 +439,10 @@ execute 'syntax region carveCode matchgroup=carveDelim start=/\%#=1' . s:run_fir
       \ . ' end=/' . s:run_end . '/ oneline keepend contains=@NoSpell'
 " A single-backtick span whose closer is on the next line. A list marker there
 " starts an item, but outside a list it is text, which carveCodeLines covers.
-let s:run_other = '[^`\n]*\%(``\+`\@![^`\n]*\)*'
+" The count keeps a long line within 'maxmempattern'.
+let s:run_other = '[^`\n]*\%(``\+`\@![^`\n]*\)\{,200}'
 for [s:group, s:not_at] in [['carveCodeLines', ''], ['carveCode', '\|' . s:marker_line]]
-  execute 'syntax region ' . s:group . ' matchgroup=carveDelim start=/\%#=2' . s:run_first . '``\@!\%('
+  execute 'syntax region ' . s:group . ' matchgroup=carveDelim start=/\%#=1' . s:run_first . '``\@!\%('
         \ . s:run_other . '\n\%(' . s:interrupt('[ \t]*') . s:not_at . '\)\@!' . s:run_other . '``\@!\)\@=/'
         \ . ' end=/`\@1<!``\@!/ keepend contains=@NoSpell'
 endfor
