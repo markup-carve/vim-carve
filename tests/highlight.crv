@@ -774,15 +774,15 @@ x /*a [x](b*/) c
 # a `x %% b` c %% hidden
 %%      ^^ carveLineVerbatim
 %%               ^^^^^^^^^ carveTrailingComment
-# a `x`	%% shown
-%%        ^^^^^^^^ carveHeading1
+# a `x`	%% hidden
+%%        ^^^^^^^^^ carveTrailingComment
 ![alt](x.png)
 ^ cap `x %% b` c %% hidden
 %%        ^^ carveLineVerbatim
 %%                 ^^^^^^^^^ carveTrailingComment
 ![alt](x.png)
-^ cap `x`	%% shown
-%%          ^^^^^^^^ carveCaption
+^ cap `x`	%% hidden
+%%          ^^^^^^^^^ carveTrailingComment
 
 # a `x %% b
 %%       ^^ carveLineVerbatim
@@ -1085,11 +1085,12 @@ x->y a<-b <-> a<---b (tm)
 %%               ^^^^ carveTypography
 %%                     ^^^^ carveTypography
 
-%% `%%` opens a comment after a space only.
-50%% off, a	%% tab, and %% hidden
+%% `%%` opens a comment after a space or a tab.
+50%% off, and %% hidden
 %%^^^^^^^^ (none)
-%%            ^^^^^^ (none)
-%%                        ^^^^^^^^^ carveComment
+%%              ^^^^^^^^^ carveComment
+50%% off, a	%% hidden
+%%            ^^^^^^^^^ carveComment
 
 %% Definitions keep their line from the link rule.
 [ref]: http://x

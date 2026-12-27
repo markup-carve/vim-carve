@@ -74,6 +74,18 @@ endfor
 
 call s:check(['::: figure', '- a', 'lazy', '', ' :::', '^ cap', ':::', '^ outer'],
       \ {5: 'carveDivFence', 7: 'carveFigureGroupFence', 8: 'carveCaption'})
+" An include and a run of attribute blocks are blocks of their own.
+call s:check(['{{ a.crv }}', '# H'], {1: 'carveIncludeDelim', 2: 'carveHeading1'})
+call s:check(['{{ a.crv }} x', '# H'], {2: ''})
+call s:check(['{{ a }} and {{ b }}', '# H'], {2: ''})
+for line in ['{{ a b }}', '{{ #s }}', '{{ a @k: }}', '{_one_}{_two_}']
+  call s:check([line, '# H'], {2: ''})
+endfor
+for line in ['{{ "a }} b.crv" }}', '{{ a.crv #s @k:"v w" @l }}', '{.a}{k="}"}']
+  call s:check([line, '# H'], {2: 'carveHeading1'})
+endfor
+call s:check(['{.a}{#x}', '# H'], {1: 'carveInlineAttr', 2: 'carveHeading1'})
+
 call s:check(['```ts', '/** @param foo */', '```'], {3: 'carveCodeFence'})
 if hlexists('typescriptDocComment')
   call assert_true(index(map(synstack(2, 1), 'synIDattr(v:val, "name")'), 'typescriptDocComment') >= 0)
