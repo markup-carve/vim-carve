@@ -173,7 +173,7 @@ for [s:tag, s:items] in [['csv', 'carveCsvField,carveCsvSeparator,carveCsvString
         \ . ' start=/^/ end=/\%$/ contained transparent contains=' . s:items . ',@NoSpell'
 endfor
 unlet! s:tag s:items s:run s:more
-syntax sync minlines=1000
+syntax sync minlines=500
 
 " The info string after the opening delimiter. Defined after the included
 " languages so it wins the tie at the start of the opener's info string.
@@ -205,23 +205,25 @@ syntax region carveMathBlock
       \ end=/^\s*\z1`*\s*$/ keepend contains=carveCodeInfo,carveCodeBody
       \ nextgroup=carveCaption skipnl
 
-" The same fences directly behind list markers (C2-B-057). An unclosed one ends
-" with its item, at a line that is not indented past the first marker.
-function! s:ListFence(group, tail, body) abort
+" The same fences directly behind a list marker (C2-B-057). An unclosed one ends
+" with its item, at a line that is not indented past the marker. Behind several
+" markers the column of the last one is out of reach for a pattern.
+function! s:ListFence(group, tail, body, more) abort
   execute 'syntax region ' . a:group . ' matchgroup=carveCodeFence'
         \ . ' start=/ \@1<=\%(^\z(\s*\)' . b:carve_fence_lead . '\)\@<=\z(`\{3,}\)' . a:tail . '/'
         \ . ' end=/^\s*\z2`*\s*$/ end=/^\ze\%(\z1\s\)\@!\s*\S/'
-        \ . ' keepend contains=carveCodeInfo,' . a:body
+        \ . ' keepend contains=carveCodeInfo,' . a:body . a:more
 endfunction
+let s:caption = ' nextgroup=carveCaption skipnl'
 let s:plain = '\%([^`]*`\)\@!'
-call s:ListFence('carveCodeBlock', s:plain, 'carveCodeBody')
+call s:ListFence('carveCodeBlock', s:plain, 'carveCodeBody', s:caption)
 for [s:pat, s:lang] in s:list_tags
   call s:ListFence('carveCodeBlock_' . s:lang, s:plain . '\ze \=' . s:pat . '\%(\s\|{\|$\)',
-        \ 'carveCodeBody_' . s:lang)
+        \ 'carveCodeBody_' . s:lang, s:caption)
 endfor
-call s:ListFence('carveRawBlock', '\ze\s*=[[:alnum:]_+\/-]\+\s*$', 'carveCodeBody')
-call s:ListFence('carveMathBlock', '\zemath\s*$', 'carveCodeBody')
-unlet! s:plain s:pat s:lang s:list_tags
+call s:ListFence('carveRawBlock', '\ze\s*=[[:alnum:]_+\/-]\+\s*$', 'carveCodeBody', '')
+call s:ListFence('carveMathBlock', '\zemath\s*$', 'carveCodeBody', s:caption)
+unlet! s:plain s:caption s:pat s:lang s:list_tags
 
 " A fence inside a quote. Its body stays code, and it closes on a fence line
 " at the same quote depth, or where that quote ends.

@@ -15,8 +15,9 @@ let s:save_cpo = &cpo
 set cpo&vim
 
 " A sync start inside a fence reads its closer as an opener. From the start of
-" the file would be exact, but a jump in a large document then takes seconds.
-syntax sync minlines=1000
+" the file would be exact, but a slow jump exceeds 'redrawtime' and turns the
+" highlighting off.
+syntax sync minlines=500
 " A lone `+` reads the line below it, so an edit there redraws it too.
 syntax sync linebreaks=1
 syntax spell toplevel
@@ -40,8 +41,8 @@ syntax keyword carveTodo contained TODO FIXME XXX NOTE
 " A list marker, with an optional glued attribute block (`-{.c} item`).
 " A letter or roman marker with a dot needs two spaces (carve#4828).
 let s:marker = '\%(\%([-*]\|\d\+[.)]\|\%(\a\|[ivxlcdmIVXLCDM]\+\))\|\.\)\%({[^}]*}\)\=\|\%(\a\|[ivxlcdmIVXLCDM]\+\)\.\%({[^}]*}\)\=\%(  \)\@=\)'
-" The list markers and task box a code fence may stand behind on its line.
-let s:fence_lead = '\%(' . s:marker . ' \+\%(\[[ xX_\/!>?-]\] \+\)\=\)*'
+" The list marker and task box a code fence may stand behind on its line.
+let s:fence_lead = '\%(' . s:marker . ' \+\%(\[[ xX_\/!>?-]\] \+\)\=\)\='
 let s:marker_line = '[ \t]*' . s:marker . ' \+\S'
 " A list item region per marker column (`carveListItemN`, see below).
 let s:item_cols = range(0, 32)
@@ -201,11 +202,19 @@ syntax match carveDivTitle /"\%([^"\\]\|\\.\)*"/ contained
 syntax match carveDivLabel /\[[^]]*\]/ contained
 
 " Sigil openers take priority over the generic div fence.
-" The body of a line block is opaque to block openers (C2-B-123). An unclosed
-" one inside a list item ends with the item.
-syntax region carveLineBlockBody transparent matchgroup=carveLineBlock
-      \ start=/^\z(\s*\)\z(:\{3,}\) \+|\s*$/ matchgroup=carveDivFence end=/^\s*\z2:*\s*$/
-      \ end=/^\ze\%(\z1\)\@!\s*\S/ contains=@carveInline,carveCommentBlock,carveMathDisplay,@Spell
+" The body of a line block is opaque to block openers (C2-B-123).
+syntax region carveLineBlockBody transparent keepend matchgroup=carveLineBlock
+      \ start=/^\s*\z(:\{3,}\) \+|\s*$/ matchgroup=carveDivFence end=/^\s*\z1:*\s*$/
+      \ contains=@carveInline,carveCommentBlock,carveMathDisplay,@Spell
+" Inside a list item, a comment or line block that is still open ends with the
+" item. A bare closer of the comment may stand at any indent (C2-B-109).
+execute 'syntax region carveLineBlockBody contained transparent keepend matchgroup=carveLineBlock'
+      \ . ' containedin=' . s:item_names
+      \ . ' start=/^\z(\s\+\)\z(:\{3,}\) \+|\s*$/ matchgroup=carveDivFence end=/^\s*\z2:*\s*$/'
+      \ . ' end=/^\ze\%(\z1\)\@!\s*\S/ contains=@carveInline,carveCommentBlock,carveMathDisplay,@Spell'
+execute 'syntax region carveCommentBlock contained matchgroup=carveCommentFence containedin=' . s:item_names
+      \ . ' start=/^\z(\s\+\)\z(%\{3,}\).*$/ end=/^\s*\z2%*\s*$/'
+      \ . ' end=/^\ze\%(\z1\|\s*\z2%*\s*$\)\@!\s*\S/ contains=carveTodo,@Spell'
 syntax match carveLocalHardBreak /^\s*:\{3,} \+\\\s*$/
 
 " The FENCED BLOCK QUOTE (`::: >`) is the third member of that family

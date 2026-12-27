@@ -57,7 +57,7 @@ call s:check(['```php', 'echo "hi {$arr["key"]} bye";', '```'], {3: 'carveCodeFe
 call assert_equal('phpStringDouble', synIDattr(synID(2, 17, 1), 'name'))
 
 " A fence behind a list marker owns its body, its closer and nothing after it.
-for [marker, pad] in [['- ', '  '], ['1. ', '   '], ['- [x] ', '  '], ['- - ', '    '], ['-{.c} ', '  ']]
+for [marker, pad] in [['- ', '  '], ['1. ', '   '], ['- [x] ', '  '], ['-{.c} ', '  ']]
   for [tag, group] in [['', 'carveCodeBlock'], ['text', 'carveCodeBlock'], [' =html', 'carveRawBlock'], ['math', 'carveMathBlock']]
     call s:check([marker . '```' . tag, pad . '# x', pad . '```', '', '# H'],
           \ {1: marker[0] ==# '1' ? 'carveListNumber' : 'carveListBullet', 2: group, 3: 'carveCodeFence', 5: 'carveHeading1'})
@@ -79,6 +79,13 @@ call s:check(['%%%%', '%%%', 'x', '%%%%', '# H'], {2: 'carveCommentBlock', 3: 'c
 call s:check(['::: |', '```js', '# x', ':::', '', '# H'], {3: '', 4: 'carveDivFence', 6: 'carveHeading1'})
 call s:check(['::: |', '%%%', 'x', '%%%', 'y', ':::', '# H'],
       \ {3: 'carveCommentBlock', 6: 'carveDivFence', 7: 'carveHeading1'})
+call s:check(['  ::: |', '  ```', '```', ':::', '# H'], {4: 'carveDivFence', 5: 'carveHeading1'})
+call s:check(['::: |', '%%% note', '%%% end', ':::', '# H'], {4: 'carveDivFence', 5: 'carveHeading1'})
+call s:check(['- a', '', '  %%% note', '  %%% end', '- b', '', '# H'],
+      \ {4: 'carveCommentBlock', 5: 'carveListBullet', 7: 'carveHeading1'})
+call s:check(['- a', '', '  %%%', '  x', '%%%', '- b'], {5: 'carveCommentFence', 6: 'carveListBullet'})
+call s:check(['- - ```js', '    x', '  - b', '', '# H'], {5: 'carveHeading1'})
+call s:check(['- ```', '  a', '  ```', '  ^ cap'], {4: 'carveCaption'})
 call s:check(['- a', '', '  ::: |', '  x', '- b', '', '# H'], {5: 'carveListBullet', 7: 'carveHeading1'})
 
 " A tilde run opens nothing, in a quote either.
@@ -86,10 +93,10 @@ call s:check(['> ~~~', '> x', '> ~~~'], {1: 'carveBlockquote', 2: 'carveBlockquo
 
 " A jump into a long code block sees its opener.
 silent %delete _
-call setline(1, ['```text'] + repeat(['x'], 500) + ['# in', '```', '', '# out'])
+call setline(1, ['```text'] + repeat(['x'], 450) + ['# in', '```', '', '# out'])
 setlocal syntax=carve
-call assert_equal('carveCodeBlock', synIDattr(synID(502, 1, 1), 'name'))
-call assert_equal('carveHeading1', synIDattr(synID(505, 1, 1), 'name'))
+call assert_equal('carveCodeBlock', synIDattr(synID(452, 1, 1), 'name'))
+call assert_equal('carveHeading1', synIDattr(synID(455, 1, 1), 'name'))
 
 let g:carve_fenced_languages = ['xml']
 setlocal syntax=carve
