@@ -1146,6 +1146,28 @@ A. Smith wrote
 a.  item
 %%^^ carveListNumber
 
+%% Inline markup ends at the cell, and only some characters make `|=` a header.
+| *one | two* | *a \| b* |
+%%^ carveTableSep
+%%  ^ carveTableText
+%%   ^^^^ carveTable
+%%       ^ carveTableSep
+%%            ^ carveTableText
+%%                 ^ carveBold
+
+| `open | *b* |
+%%  ^ carveTableText
+%%   ^^^^ carveTable
+| next` | *b* |
+%%      ^ carveTableText
+%%           ^ carveBold
+
+| a |=SUM(A1)|= b |=<c |
+%%    ^ carveTableSep
+%%     ^^^^^^^^ carveTable
+%%             ^^ carveTableHeader
+%%                  ^^ carveTableHeader
+
 %% A mention or tag name holds an ASCII letter (carve#4809).
 x @5 #123 @a1 #v2
 %%  ^^ (none)

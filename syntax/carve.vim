@@ -44,6 +44,27 @@ let s:marker = '\%(\%([-*]\|\d\+[.)]\|\%(\a\|[ivxlcdmIVXLCDM]\+\))\|\.\)\%({[^}]
 " The list marker and task box a code fence may stand behind on its line.
 let s:fence_lead = '\%(' . s:marker . ' \+\%(\[[ xX_\/!>?-]\] \+\)\=\)\='
 let s:marker_line = '[ \t]*' . s:marker . ' \+\S'
+" A run of glued valid attribute blocks (C2-I-028 to C2-I-034). A bare key never
+" starts with `_` (C2-I-031), so `{_x}` is a braced underline, not a block.
+let s:attr_value = '\%("\%([^"\\]\|\\.\)*"\|''\%([^''\\]\|\\.\)*''\|[^ \t"''\\|}]\+\)'
+let s:attr_part = '\%(#[[:alnum:]_-]\+\|\.[[:alnum:]_-]\+'
+      \ . '\|:\%([[:alnum:]]\+\%(-[[:alnum:]]\+\)*\)\='
+      \ . '\|[[:alpha:]][[:alnum:]_-]*\%(=' . s:attr_value . '\)\='
+      \ . '\|_[[:alnum:]_-]*=' . s:attr_value . '\)'
+let s:attr_run = '\%({ *' . s:attr_part . '\%( \+' . s:attr_part . '\)* *}\)\+'
+" One step inside a cell: a pipe in an escape or a code span is no separator. A
+" span of up to nine backticks closes at a run of its length, any other run is
+" text. `s:interrupt` stands in patterns that use the back references themselves.
+let s:cell_step = '\%(\%(\\.\|'
+for s:n in range(1, 9)
+  let s:in = '`\{' . s:n . '}`\@!'
+  let s:cell_step .= s:in . '.\{-1,}`\@1<!' . s:in . '\|'
+endfor
+let s:cell_step .= '`\+\|[^`|\\]\)\@>\)'
+" A table row ends in an unescaped pipe, behind which only attribute blocks and
+" a `%%` comment may follow (C2-B-166 to C2-B-169).
+let s:row_cells = '\%(' . s:cell_step . '\||\)*|'
+let s:row = '|' . s:row_cells . '\%( \=' . s:attr_run . '\)\=\%(\s\+%%[^|]*\)\=\s*$'
 " A list item region per marker column (`carveListItemN`, see below).
 let s:item_cols = range(0, 32)
 let s:item_names = join(map(copy(s:item_cols), '"carveListItem" . v:val'), ',')
@@ -54,7 +75,7 @@ execute 'syntax cluster carveListItems contains=' . s:item_names
 function! s:interrupt(i) abort
   return '\%(' . a:i . '`\{3,}\%([^`]*`\)\@!'
         \ . '\|' . a:i . ':\{3,}'
-        \ . '\|' . a:i . '|.*|\s*$'
+        \ . '\|' . a:i . s:row
         \ . '\|' . a:i . '%\{3,}'
         \ . '\|' . a:i . '\*\{3,}\s*$'
         \ . '\)'
@@ -119,7 +140,7 @@ let s:quoted = '\%(^\%([ \t]*>\%( \|$\)\)\+[ \t]*\)\@<='
 execute 'syntax match carveQuotedHeading /' . s:quoted . '\%(#\{1,6}\|=\{1,6}\) \+\S.*$/ contained contains=@carveInline,carveLineVerbatim,carveTrailingComment,@Spell'
 execute 'syntax match carveQuotedListMarker /' . s:quoted . s:marker . '\ze \+\S/ contained'
 execute 'syntax match carveQuotedDefTerm /' . s:quoted . ':: \+\S.*$/ contained contains=@carveInline,@Spell'
-execute 'syntax match carveQuotedTable /' . s:quoted . '|.*|\s*$/ contained contains=carveTableSep,carveTableHeader,carveTableCellAttr,@carveInline,@Spell'
+execute 'syntax match carveQuotedTable /' . s:quoted . s:row . '/ contained contains=carveTableSep,carveTableHeader,carveTableCellAttr,carveTableText,carveTableComment,@carveInline,@Spell'
 execute 'syntax match carveQuotedDivFence /' . s:quoted . ':\{3,}.*$/ contained contains=carveAdmonition,carveDivTitle,carveDivLabel,carveOpenerAttr'
 syntax cluster carveQuoted contains=carveQuotedHeading,carveQuotedListMarker,carveQuotedDefTerm,carveQuotedTable,carveQuotedDivFence
 
@@ -188,16 +209,8 @@ execute 'syntax region carveListMathDisplay contained containedin=' . s:item_nam
 execute 'syntax region carveLiteralInline matchgroup=carveLiteralDelim'
       \ . ' start=/\%#=1!' . s:run_start . '/ end=/' . s:run_end . '/ oneline keepend contains=@NoSpell'
 
-" A run of glued valid attribute blocks (C2-I-028 to C2-I-034) and the opener
-" heads it may end (`code_fence_opener` and `div_opener` in the spec's
-" data/line-shapes.json). A bare key never starts with `_` (C2-I-031), so
-" `{_x}` is a braced underline, not a block.
-let s:attr_value = '\%("\%([^"\\]\|\\.\)*"\|''\%([^''\\]\|\\.\)*''\|[^ \t"''\\|}]\+\)'
-let s:attr_part = '\%(#[[:alnum:]_-]\+\|\.[[:alnum:]_-]\+'
-      \ . '\|:\%([[:alnum:]]\+\%(-[[:alnum:]]\+\)*\)\='
-      \ . '\|[[:alpha:]][[:alnum:]_-]*\%(=' . s:attr_value . '\)\='
-      \ . '\|_[[:alnum:]_-]*=' . s:attr_value . '\)'
-let s:attr_run = '\%({ *' . s:attr_part . '\%( \+' . s:attr_part . '\)* *}\)\+'
+" The opener heads an attribute run may end (`code_fence_opener` and
+" `div_opener` in the spec's data/line-shapes.json).
 let s:title = '"\%([^"\\]\|\\.\)*"'
 let s:label = '\[[^]]*\]'
 let s:tail = '\%( \+' . s:title . '\)\=\%( \+' . s:label . '\)\= *'
@@ -278,15 +291,18 @@ unlet s:div_body s:div_end
 " ---------------------------------------------------------------------------
 " Tables: | cell | with |= headers, alignment and span markers.
 " ---------------------------------------------------------------------------
-" A row ends in a pipe; `| a | b` without one is prose.
-syntax match carveTable /^\s*|.*|\s*$/ contains=carveTableSep,carveTableHeader,carveTableCellAttr,@carveInline,@Spell
-      \ nextgroup=carveCaption skipnl
+execute 'syntax match carveTable /^\s*' . s:row . '/'
+      \ . ' contains=carveTableSep,carveTableHeader,carveTableCellAttr,carveTableText,carveTableComment,@carveInline,@Spell'
+      \ . ' nextgroup=carveCaption skipnl'
 syntax match carveTableSep    /[|]/ contained
-" The header marker is defined after the pipe so it wins at the same column.
-syntax match carveTableHeader /|=/ contained
+" The header marker is defined after the pipe so it wins at the same column. In
+" front of any other character the `=` is text, as in `|=SUM(A1)|` (C2-B-171).
+syntax match carveTableHeader /|=\ze[ \t{<>?~|]/ contained
 " The cell's attribute block is glued to `|` or `|=`; alignment is its first
 " token (`|={>} a |`, `|{< .x} b |`). A glued `|=<` is cell text (U-056).
 syntax match carveTableCellAttr /\%(|=\=\)\@<={[^}]*}/ contained
+" A comment hides the rest of its cell only.
+execute 'syntax match carveTableComment /[ \t]\zs%%' . s:cell_step . '*/ contained contains=carveTodo,@Spell'
 " A GFM separator row is an ordinary row in Carve 0.2 (U-055).
 
 " A TABLE CONTINUATION ROW: `+` then cells, ending in a pipe
@@ -295,9 +311,9 @@ syntax match carveTableCellAttr /\%(|=\=\)\@<={[^}]*}/ contained
 " which is what the bullet rule used to make of it. Defined after carveTable so
 " the two never race, and it carries the same contained groups so its cells and
 " pipes highlight the way every other row's do.
-syntax match carveTableContinuation /^\s*+.*|\s*$/
-      \ contains=carveTableSep,carveTableHeader,carveTableCellAttr,@carveInline,@Spell
-      \ nextgroup=carveCaption skipnl
+execute 'syntax match carveTableContinuation /^\s*+' . s:row_cells . '\s*$/'
+      \ . ' contains=carveTableSep,carveTableHeader,carveTableCellAttr,carveTableText,@carveInline,@Spell'
+      \ . ' nextgroup=carveCaption skipnl'
 
 " ---------------------------------------------------------------------------
 " Reference & footnote definitions at start of line.
@@ -376,6 +392,14 @@ call s:emphasis('carveBold', '\*', '', 'carveEscape,carveItalic')
 " merely italic. Defined after carveItalic so it wins the tie at the `/`.
 execute 'syntax match carveBoldItalic `/\*\s\@!\%(\%(' . s:opaque . '\|[^*]\)\@>\)\+\*/` contains=carveEscape'
 
+" Every table cell is inline content of its own (C2-B-223): a delimiter without
+" a closer in front of the next pipe is text. Defined after the emphasis rules
+" so it wins at the same column.
+for s:sigil in ['\*', '\/']
+  execute 'syntax match carveTableText /' . s:sigil . '\%(' . s:cell_step . '\{-1,}\S\@1<=' . s:sigil . '[[:alnum:]]\@!\)\@!/ contained'
+endfor
+unlet s:sigil
+
 " Superscript / subscript: braced forms only, {^text^} and {,text,}.
 syntax match carveSuper /{\^[^{}]*\^}/ contains=carveEscape
 syntax match carveSub   /{,[^{}]*,}/   contains=carveEscape
@@ -413,6 +437,8 @@ for [s:group, s:not_at] in [['carveCodeLines', ''], ['carveCode', '\|' . s:marke
 endfor
 execute 'syntax match carveRawInline /\%#=1' . s:run_first . '\(`\+\)`\@!\%(' . s:run_close . '\)\@>{=[[:alnum:]_+-]\+}/ contains=@NoSpell'
 unlet s:run s:run_close s:run_start s:run_end s:run_first s:run_other s:group s:not_at s:math_display
+" A backtick run of a table row must close on it.
+syntax match carveTableText /\%#=1`\@1<!\(`\+\)`\@!\%(.\{-}`\@1<!\1`\@!\)\@!/ contained
 
 " Links, autolinks, images, cross-refs, references.
 syntax region carveLink matchgroup=carveDelim start=/\[/ end=/\]/ oneline keepend
@@ -600,7 +626,7 @@ let s:leaf_ext = '::' . s:ext_name . '\[' . s:leaf_label . '\]\%({[^}]*}\)*\s*$'
 execute 'syntax match carveLeafExt /^\s*' . s:leaf_ext . '/ contains=carveLeafExtName,carveInlineAttr'
 execute 'syntax match carveLeafExtName /::\zs' . s:ext_name . '\ze\[/ contained'
 let s:para_skip = '\%(' . s:interrupt('') . '\|' . s:opener('') . '\|' . s:marker_line
-      \ . '\|\^ \+\S\|: \+\S\|+.*|\s*$\|!\[\|\$\$`[^`]\+`\%({[^}]*}\)\=\s*$\|' . s:snippet_def . '\|' . s:leaf_ext
+      \ . '\|\^ \+\S\|: \+\S\|+' . s:row_cells . '\s*$\|!\[\|\$\$`[^`]\+`\%({[^}]*}\)\=\s*$\|' . s:snippet_def . '\|' . s:leaf_ext
       \ . '\|{{ \+\$[A-Za-z0-9_][A-Za-z0-9_-]* \+}}\s*$\)'
 execute 'syntax region carveParagraph start=/^\%(' . s:para_skip . '\)\@!\ze\S/'
       \ . ' end=/^\ze\%(\s*$\|' . s:interrupt('[ \t]*') . '\)/'
@@ -736,6 +762,7 @@ highlight default link carveTable          Normal
 highlight default link carveTableHeader    Title
 highlight default link carveTableCellAttr  PreProc
 highlight default link carveTableSep       Delimiter
+highlight default link carveTableComment   Comment
 highlight default link carveTableContinuation Normal
 
 highlight default link carveRefDef         Identifier

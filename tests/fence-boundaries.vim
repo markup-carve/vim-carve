@@ -84,6 +84,37 @@ for [sigil, group] in [['|', 'carveLineBlock'], ['\', 'carveLocalHardBreak'], ['
         \ {2: group, 4: 'carveDivFence', 5: 'carveFigureGroupFence', 6: 'carveCaption'})
 endfor
 
+" Attributes and a comment may follow a row's last pipe; an escaped pipe ends none.
+for row in ['| a | b |{.red}', '| a | %% hi', '| a |{.x} %% hi', '| a |{t="x|y"}', '| a \\|', '||']
+  call s:check([row, '^ cap'], {1: 'carveTableSep', 2: 'carveCaption'})
+  call s:check(['text', row, '^ cap'], {2: 'carveTableSep', 3: 'carveCaption'})
+endfor
+for row in ['| a \|', '| a |%% hi', '| ``a | %% x``', '| a | %% b | c', '| a |{x', '|', '| a |  {.red}', '| a |{}']
+  call s:check([row, '^ cap'], {1: '', 2: ''})
+endfor
+call s:check(['| a |{t="x}y"}', '^ cap'], {2: 'carveCaption'})
+for [line, needle, group] in [
+      \ ['| a %% note | *yes* |', 'yes', 'carveBold'],
+      \ ['| a %% note | *yes* |', 'note', 'carveTableComment'],
+      \ ['| *a `x|y` b* |', 'b*', 'carveBold'],
+      \ ['| *a \|* |', 'a', 'carveBold'],
+      \ ['| a %% note \| *hidden* | *yes* |', 'hidden', 'carveTableComment'],
+      \ ['| a %% `x|y` hidden | *yes* |', 'hidden', 'carveTableComment'],
+      \ ['| a %% `x|y` hidden | *yes* |', 'yes', 'carveBold'],
+      \ ['| *a `x` | `y` b* |', 'b*', 'carveTable'],
+      \ ['| *a ``x|y`` b* |', 'b*', 'carveBold'],
+      \ ['| a %% x ` y | ``z`` *yes* |', 'yes', 'carveBold'],
+      \ ['| *a ````x```|y```` b* |', 'b*', 'carveBold'],
+      \ ['| a %% ````x | `a` *yes* |', 'yes', 'carveBold'],
+      \ ['| *a ``````x|y`````` b* |', 'b*', 'carveBold'],
+      \ ['| *a \``x|y` b* |', 'b*', 'carveBold'],
+      \ ['| a | %% see `x`', 'see', 'carveTableComment'],
+      \ ['| *hello|* |', 'hello', 'carveTable']]
+  call s:column([line], 1, needle, group)
+endfor
+call s:check(['| a |', '+ b |', '^ cap'], {2: 'carveTableContinuation', 3: 'carveCaption'})
+call s:check(['| a |', '+ b \|'], {2: ''})
+
 call s:check(['::: figure', '  - item', '  :::', '^ cap'],
       \ {3: 'carveFigureGroupFence', 4: 'carveCaption'})
 call s:check(['::: figure', '- item', '  ```text', '  payload', ':::', '^ cap'],

@@ -119,6 +119,10 @@ run_case 'the second |= header cell is a heading' "$table" 0 10 has markup.headi
 run_case 'the = of a header cell is an operator' "$table" 0 1 has operator
 run_case 'a data cell under a header row is no heading' "$table" 1 3 lacks markup.heading
 run_case 'the second data cell is no heading' "$table" 1 11 lacks markup.heading
+formula=$'| a |=SUM(A1)|\n'
+run_case 'a cell that starts with a formula is no heading' "$formula" 0 8 lacks markup.heading
+run_case 'the = of a formula is no operator' "$formula" 0 5 lacks operator
+run_case 'a header cell with attributes is a heading' $'|= a |={.x} b |\n' 0 12 has markup.heading
 run_case 'a lone data row is no heading' $'| Apples |\n' 0 3 lacks markup.heading
 
 # The attribute run that ends a fence or div opener (C2-B-254).
