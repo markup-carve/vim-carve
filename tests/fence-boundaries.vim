@@ -80,7 +80,7 @@ for [line, needle, group] in [
 endfor
 call s:column(['\\``a *bold*`'], 1, 'bold', 'carveBold')
 call s:column(['\`` a *bold* `'], 1, 'bold', 'carveCode')
-call s:column(['x `a', 'b` *bold*'], 2, 'b`', 'carveCode')
+call s:column(['x `a', 'b` *bold*'], 2, 'b`', 'carveCodeNext')
 call s:column(['x `a', 'b` *bold*'], 2, 'bold', 'carveBold')
 call s:column(['$$`a', 'b', 'c` x'], 3, 'c`', 'carveMathDisplay')
 call s:check(['$$`oops', '', '# H'], {3: 'carveHeading1'})
@@ -217,7 +217,7 @@ call s:check(['- a', '', '  x `', '  ```', '  b', '  ```', '- c'],
 call s:check(['- a ` foo ``ok``', '- b `c`'], {2: 'carveListBullet'})
 call s:check(['x `a', '- b` c'], {2: 'carveCodeLines'})
 call s:check(['![pic](url) text `a', '- b` c'], {2: 'carveCodeLines'})
-call s:check(['x `a ``` b', 'c` d', '', '# H'], {2: 'carveCode', 4: 'carveHeading1'})
+call s:check(['x `a ``` b', 'c` d', '', '# H'], {2: 'carveCodeNext', 4: 'carveHeading1'})
 
 " A tilde run opens nothing, in a quote either.
 call s:check(['> ~~~', '> x', '> ~~~'], {1: 'carveBlockquote', 2: 'carveBlockquote'})
@@ -228,9 +228,28 @@ let long = repeat('plain words ', 420)
 silent! call s:check(['x `a ' . long, 'more ' . long, '', '# H'], {1: '', 4: 'carveHeading1'})
 silent! call s:check(['- x `a ' . long, '  more ' . long, '- b'], {3: 'carveListBullet'})
 silent! call s:check(['a ' . repeat('```` ', 4000), 'b', '', '# H'], {1: '', 4: 'carveHeading1'})
-silent! call s:check(['x `a', '|' . repeat('b', 6000) . '`', '', '# H'], {2: 'carveCode', 4: 'carveHeading1'})
+silent! call s:check(['x `a', '|' . repeat('b', 6000) . '`', '', '# H'], {2: 'carveCodeNext', 4: 'carveHeading1'})
 silent! call s:check(['| a ' . repeat('b', 60000) . ' |', '^ cap'], {2: 'carveCaption'})
 call assert_equal('', v:errmsg)
+
+" A table row with many backtick runs or stars colors in a fraction of a second.
+for cell in [repeat('```` ', 400), repeat('*a ', 1600), repeat('*a ```` ', 400)]
+  silent %delete _
+  call setline(1, ['x `a', '| ' . cell . '|'])
+  let start = reltime()
+  for col in range(1, col([2, '$']))
+    call synID(2, col, 1)
+  endfor
+  let seconds = reltimefloat(reltime(start))
+  call assert_true(seconds < 4, printf('row of %s took %.1f s', cell[:7], seconds))
+endfor
+
+" A delimiter without a closer stays in its cell, however long the cell is.
+for text in ['*' . repeat('a', 300), '/' . repeat('a', 300), repeat('*a ', 300), repeat('/a ', 300)]
+  call s:check(['| ' . text . ' | b |', '# end' . text[0]], {2: 'carveHeading1'})
+endfor
+call s:check(['| *' . repeat('a', 500) . '* | b |'], {1: 'carveTableSep'})
+call assert_equal('carveBold', synIDattr(synID(1, 400, 1), 'name'))
 
 " A jump into a long code block sees its opener.
 silent %delete _
