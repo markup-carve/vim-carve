@@ -55,7 +55,9 @@ let s:attr_run = '\%({ *' . s:attr_part . '\%( \+' . s:attr_part . '\)* *}\)\+'
 " A table row ends in an unescaped pipe, behind which only attribute blocks and
 " a `%%` comment may follow (C2-B-166 to C2-B-169).
 let s:row_cells = '\%(\\.\|[^\\]\)*|'
-let s:row = '|' . s:row_cells . '\%( \=' . s:attr_run . '\)\=\%(\s\+%%[^|`]*\)\=\s*$'
+" One step inside a cell: an escape or a code span may hold a pipe.
+let s:cell_step = '\%(\%(\\.\|`[^`]*`\|[^|\\]\)\@>\)'
+let s:row = '|' . s:row_cells . '\%( \=' . s:attr_run . '\)\=\%(\s\+%%[^|`]*\%(`[^|`]*`[^|`]*\)*\)\=\s*$'
 " A list item region per marker column (`carveListItemN`, see below).
 let s:item_cols = range(0, 32)
 let s:item_names = join(map(copy(s:item_cols), '"carveListItem" . v:val'), ',')
@@ -293,7 +295,7 @@ syntax match carveTableHeader /|=\ze[ \t{<>?~|]/ contained
 " token (`|={>} a |`, `|{< .x} b |`). A glued `|=<` is cell text (U-056).
 syntax match carveTableCellAttr /\%(|=\=\)\@<={[^}]*}/ contained
 " A comment hides the rest of its cell only.
-syntax match carveTableComment /[ \t]\zs%%[^|]*/ contained contains=carveTodo,@Spell
+execute 'syntax match carveTableComment /[ \t]\zs%%' . s:cell_step . '*/ contained contains=carveTodo,@Spell'
 " A GFM separator row is an ordinary row in Carve 0.2 (U-055).
 
 " A TABLE CONTINUATION ROW: `+` then cells, ending in a pipe
@@ -386,8 +388,10 @@ execute 'syntax match carveBoldItalic `/\*\s\@!\%(\%(' . s:opaque . '\|[^*]\)\@>
 " Every table cell is inline content of its own (C2-B-223): a delimiter without
 " a closer in front of the next pipe is text. Defined after the emphasis rules
 " so it wins at the same column.
-syntax match carveTableText /\*\%(\%(\\.\|`[^`]*`\|[^|\\]\)\{-1,}\S\@1<=\*[[:alnum:]]\@!\)\@!/ contained
-syntax match carveTableText /\/\%(\%(\\.\|`[^`]*`\|[^|\\]\)\{-1,}\S\@1<=\/[[:alnum:]]\@!\)\@!/ contained
+for s:sigil in ['\*', '\/']
+  execute 'syntax match carveTableText /' . s:sigil . '\%(' . s:cell_step . '\{-1,}\S\@1<=' . s:sigil . '[[:alnum:]]\@!\)\@!/ contained'
+endfor
+unlet s:sigil
 
 " Superscript / subscript: braced forms only, {^text^} and {,text,}.
 syntax match carveSuper /{\^[^{}]*\^}/ contains=carveEscape

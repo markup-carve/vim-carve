@@ -98,6 +98,11 @@ for [line, needle, group] in [
       \ ['| a %% note | *yes* |', 'note', 'carveTableComment'],
       \ ['| *a `x|y` b* |', 'b*', 'carveBold'],
       \ ['| *a \|* |', 'a', 'carveBold'],
+      \ ['| a %% note \| *hidden* | *yes* |', 'hidden', 'carveTableComment'],
+      \ ['| a %% `x|y` hidden | *yes* |', 'hidden', 'carveTableComment'],
+      \ ['| a %% `x|y` hidden | *yes* |', 'yes', 'carveBold'],
+      \ ['| *a `x` | `y` b* |', 'b*', 'carveTable'],
+      \ ['| a | %% see `x`', 'see', 'carveTableComment'],
       \ ['| *hello|* |', 'hello', 'carveTable']]
   call s:column([line], 1, needle, group)
 endfor
