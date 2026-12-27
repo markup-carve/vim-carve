@@ -1,6 +1,6 @@
 " Carve indent file
 " Part of markup-carve/vim-carve
-" Minimal indent: keep list / blockquote prefixes aligned on <CR> and ==.
+" Minimal indent: a new line continues the list item or quote above it.
 if exists('b:did_indent')
   finish
 endif
@@ -17,6 +17,12 @@ if exists('*GetCarveIndent')
 endif
 
 function! GetCarveIndent() abort
+  " Indentation is structure in lists, code and metadata, so `=` keeps the
+  " indent of a line that has text. Only inserted lines get a computed one.
+  if mode() !~# '^[iR]' && getline(v:lnum) =~# '\S'
+    return -1
+  endif
+
   let lnum = prevnonblank(v:lnum - 1)
   if lnum == 0
     return 0

@@ -33,7 +33,7 @@ fi
 # The line after a list item is indented under the item's text.
 check_indent() {
   local name="$1" line="$2" want="$3"
-  printf '%s\n%s\n' "$line" 'next' > "$work/ind.crv"
+  printf '%s\n\n' "$line" > "$work/ind.crv"
   "$vim_bin" -Nu NONE -es \
     --cmd "set rtp^=$root" \
     -c 'filetype indent on' \
@@ -58,6 +58,37 @@ check_indent 'glued attributes' '-{.c} item' 6
 check_indent 'plus is not a bullet' '+ x' 0
 check_indent 'spaced break is not a bullet' '- - -' 0
 check_indent 'spaced star break is not a bullet' '* * *' 0
+
+# Typed lines continue the item, both with `o` and with a split by <CR>.
+check_edit() {
+  local name="$1" keys="$2" before="$3" want="$4"
+  printf '%s\n' "$before" > "$work/edit.crv"
+  "$vim_bin" -Nu NONE -es \
+    --cmd "set rtp^=$root" \
+    -c 'filetype indent on' \
+    -c "edit $work/edit.crv" -c 'set expandtab' \
+    -c "execute \"normal! $keys\"" -c 'wq' </dev/null >/dev/null 2>&1
+  local got
+  got="$(cat "$work/edit.crv")"
+  if [[ "$got" == "$want" ]]; then
+    pass=$((pass + 1))
+  else
+    fails+=("$name: got [$got], expected [$want]")
+  fi
+}
+check_edit 'o below an item' 'onext' '- item' $'- item\n  next'
+check_edit 'split inside an item' '0faa\<CR>' '- a b' $'- a\n  b'
+
+# `=` moves no existing line: sibling items, a heading after a list, code and
+# frontmatter keep their columns.
+for doc in $'- a\n- b\n\n= Next' \
+           $'```py\nif ok:\n    print(1)\n```' \
+           $'---\ntags:\n  - a\n  - b\n---\n= After' \
+           $'1. a\n   - b\n\n   text\n2. c' \
+           $'> - a\n> - b\n\ntext'; do
+  check_edit 'reindent' 'gg=G' "$doc" "$doc"
+  check_edit 'visual reindent' 'ggVG=' "$doc" "$doc"
+done
 
 if ((${#fails[@]})); then
   printf 'fold/indent failures:\n'
