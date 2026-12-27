@@ -214,7 +214,7 @@ function! s:ListFence(group, tail, body, more) abort
         \ . ' end=/^\s*\z2`*\s*$/ end=/^\ze\%(\z1\s\)\@!\s*\S/'
         \ . ' keepend contains=carveCodeInfo,' . a:body . a:more
 endfunction
-let s:caption = ' nextgroup=carveCaption skipnl'
+let s:caption = ' nextgroup=carveListCaption skipnl'
 let s:plain = '\%([^`]*`\)\@!'
 call s:ListFence('carveCodeBlock', s:plain, 'carveCodeBody', s:caption)
 for [s:pat, s:lang] in s:list_tags

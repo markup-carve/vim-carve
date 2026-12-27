@@ -82,10 +82,16 @@ call s:check(['::: |', '%%%', 'x', '%%%', 'y', ':::', '# H'],
 call s:check(['  ::: |', '  ```', '```', ':::', '# H'], {4: 'carveDivFence', 5: 'carveHeading1'})
 call s:check(['::: |', '%%% note', '%%% end', ':::', '# H'], {4: 'carveDivFence', 5: 'carveHeading1'})
 call s:check(['- a', '', '  %%% note', '  %%% end', '- b', '', '# H'],
-      \ {4: 'carveCommentBlock', 5: 'carveListBullet', 7: 'carveHeading1'})
+      \ {4: 'carveListCommentBlock', 5: 'carveListBullet', 7: 'carveHeading1'})
 call s:check(['- a', '', '  %%%', '  x', '%%%', '- b'], {5: 'carveCommentFence', 6: 'carveListBullet'})
+call s:check(['- a', '', '  %%%', ' # hidden', '  %%%', '- b'],
+      \ {4: 'carveListCommentBlock', 5: 'carveCommentFence', 6: 'carveListBullet'})
+call s:check(['::: |', '  %%%', '*x*', '%%%', '*y*', ':::'],
+      \ {3: 'carveCommentBlock', 4: 'carveCommentFence', 5: 'carveDelim'})
+call s:check(['::: figure', '- a', '', '  ::: |', '  x', '- b', ':::'], {6: 'carveListBullet'})
+call s:check(['- ```', '  a', '  ```', '^ cap'], {4: ''})
 call s:check(['- - ```js', '    x', '  - b', '', '# H'], {5: 'carveHeading1'})
-call s:check(['- ```', '  a', '  ```', '  ^ cap'], {4: 'carveCaption'})
+call s:check(['- ```', '  a', '  ```', '  ^ cap'], {4: 'carveListCaption'})
 call s:check(['- a', '', '  ::: |', '  x', '- b', '', '# H'], {5: 'carveListBullet', 7: 'carveHeading1'})
 
 " A tilde run opens nothing, in a quote either.

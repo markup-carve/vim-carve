@@ -112,6 +112,7 @@ syntax match carveBlockquote /^[ \t]*>\( \|$\).*$/ contains=@carveQuoted,@carveI
 " those blocks' nextgroup, so a `^ ` line after a paragraph, a heading, a list
 " item or at the start of the document stays prose.
 syntax match carveCaption    /^[ \t]*\^ \+\S\@=.*$/ contained contains=@carveInline,carveLineVerbatim,carveTrailingComment,@Spell
+syntax match carveListCaption /^[ \t]\+\^ \+\S\@=.*$/ contained contains=@carveInline,carveLineVerbatim,carveTrailingComment,@Spell
 
 " Blocks inside a quote, after its `> ` markers.
 let s:quoted = '\%(^\%([ \t]*>\%( \|$\)\)\+[ \t]*\)\@<='
@@ -207,14 +208,14 @@ syntax region carveLineBlockBody transparent keepend matchgroup=carveLineBlock
       \ start=/^\s*\z(:\{3,}\) \+|\s*$/ matchgroup=carveDivFence end=/^\s*\z1:*\s*$/
       \ contains=@carveInline,carveCommentBlock,carveMathDisplay,@Spell
 " Inside a list item, a comment or line block that is still open ends with the
-" item. A bare closer of the comment may stand at any indent (C2-B-109).
-execute 'syntax region carveLineBlockBody contained transparent keepend matchgroup=carveLineBlock'
-      \ . ' containedin=' . s:item_names
+" item. A bare closer of the comment may stand at any indent (C2-B-109), and its
+" body may be indented less than its opener.
+let s:item_hosts = ' containedin=' . s:item_names . ',' . substitute(s:item_names, 'carveListItem', 'carveFigureItem', 'g')
+execute 'syntax region carveLineBlockBody contained transparent keepend matchgroup=carveLineBlock' . s:item_hosts
       \ . ' start=/^\z(\s\+\)\z(:\{3,}\) \+|\s*$/ matchgroup=carveDivFence end=/^\s*\z2:*\s*$/'
       \ . ' end=/^\ze\%(\z1\)\@!\s*\S/ contains=@carveInline,carveCommentBlock,carveMathDisplay,@Spell'
-execute 'syntax region carveCommentBlock contained matchgroup=carveCommentFence containedin=' . s:item_names
-      \ . ' start=/^\z(\s\+\)\z(%\{3,}\).*$/ end=/^\s*\z2%*\s*$/'
-      \ . ' end=/^\ze\%(\z1\|\s*\z2%*\s*$\)\@!\s*\S/ contains=carveTodo,@Spell'
+execute 'syntax region carveListCommentBlock contained matchgroup=carveCommentFence' . s:item_hosts
+      \ . ' start=/^\s\+\z(%\{3,}\).*$/ end=/^\s*\z1%*\s*$/ end=/^\ze\%(\z1%*\s*$\)\@!\S/ contains=carveTodo,@Spell'
 syntax match carveLocalHardBreak /^\s*:\{3,} \+\\\s*$/
 
 " The FENCED BLOCK QUOTE (`::: >`) is the third member of that family
@@ -658,6 +659,7 @@ highlight default link carveTrailingComment Comment
 highlight default link carveCommentInline  Comment
 highlight default link carveCommentDelim   Comment
 highlight default link carveCommentBlock   Comment
+highlight default link carveListCommentBlock carveCommentBlock
 highlight default link carveCommentFence   Comment
 highlight default link carveTodo           Todo
 
@@ -667,6 +669,7 @@ highlight default link carveFrontmatterFence Delimiter
 highlight default link carveRule           Statement
 highlight default link carveBlockquote     Normal
 highlight default link carveCaption        Special
+highlight default link carveListCaption    carveCaption
 
 highlight default link carveListBullet     Statement
 highlight default link carveListNumber     Statement
