@@ -106,6 +106,8 @@ for [line, needle, group] in [
       \ ['| a %% x ` y | ``z`` *yes* |', 'yes', 'carveBold'],
       \ ['| *a ````x```|y```` b* |', 'b*', 'carveBold'],
       \ ['| a %% ````x | `a` *yes* |', 'yes', 'carveBold'],
+      \ ['| *a ``````x|y`````` b* |', 'b*', 'carveBold'],
+      \ ['| *a \``x|y` b* |', 'b*', 'carveBold'],
       \ ['| a | %% see `x`', 'see', 'carveTableComment'],
       \ ['| *hello|* |', 'hello', 'carveTable']]
   call s:column([line], 1, needle, group)
