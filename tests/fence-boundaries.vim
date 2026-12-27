@@ -3,6 +3,29 @@ set encoding=utf-8
 syntax on
 setlocal syntax=carve
 
+" On a long line without a fence the fence patterns cost less than the markup.
+" Runs first: Vim replaces a slow pattern after its first use.
+if has('profile') || has('nvim')
+  new
+  setlocal syntax=carve
+  call setline(1, repeat([repeat('some *plain* words ', 260), ''], 2))
+  let cost = {'fence': 0.0, 'bold': 0.0}
+  syntime on
+  for lnum in range(1, 4)
+    call synID(lnum, 4900, 1)
+  endfor
+  syntime off
+  for row in split(execute('syntime report'), "\n")
+    let name = matchstr(row, 'carve\w\+')
+    let kind = name =~# 'Block' ? 'fence' : name ==# 'carveBold' ? 'bold' : ''
+    if !empty(kind)
+      let cost[kind] += str2float(matchstr(row, '[0-9.]\+'))
+    endif
+  endfor
+  call assert_true(cost.fence < cost.bold, string(cost))
+  bwipeout!
+endif
+
 function! s:check(lines, expected) abort
   silent %delete _
   call setline(1, a:lines)
