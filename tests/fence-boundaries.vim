@@ -89,7 +89,10 @@ call s:check(['- a', '', '  %%%', ' # hidden', '  %%%', '- b'],
 call s:check(['::: |', '  %%%', '*x*', '%%%', '*y*', ':::'],
       \ {3: 'carveCommentBlock', 4: 'carveCommentFence', 5: 'carveDelim'})
 call s:check(['::: figure', '- a', '', '  ::: |', '  x', '- b', ':::'], {6: 'carveListBullet'})
-call s:check(['::: figure', '- a', '', '  ::: |', ' - x', '- b', ':::'], {5: 'carveFigureGroup', 6: 'carveListBullet'})
+call s:check(['::: figure', '- a', '  - b', '    ::: |', '    x', '  - c', '- d', ':::'],
+      \ {6: 'carveListBullet', 7: 'carveListBullet', 8: 'carveFigureGroupFence'})
+call s:check(['- a', '  - b', '  %%% x', '  y', '  %%%', '  - z', '- c'],
+      \ {4: 'carveCommentBlock', 5: 'carveCommentFence', 6: 'carveListBullet', 7: 'carveListBullet'})
 call s:check(['- a', '', '  - b', '', '    %%% x', '   y', '  - c', '- d'],
       \ {6: 'carveListCommentBlock', 7: 'carveListBullet', 8: 'carveListBullet'})
 call s:check(['- ```', '  a', '  ```', '^ cap'], {4: ''})

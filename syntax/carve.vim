@@ -209,15 +209,19 @@ syntax region carveLineBlockBody transparent keepend matchgroup=carveLineBlock
       \ contains=@carveInline,carveCommentBlock,carveMathDisplay,@Spell
 " Inside a list item, a comment or line block that is still open ends with the
 " item, at a line that is not indented past the marker. A bare closer of the
-" comment may stand at any indent (C2-B-109).
+" comment may stand at any indent (C2-B-109). An opener that is not indented past
+" the marker belongs to an outer item. The column of a nested marker is not always
+" known, so a marker left of its opener ends a line block too.
 for s:n in s:item_cols
   let s:host = ' containedin=carveListItem' . s:n . ',carveFigureItem' . s:n
+  let s:in = ' \{' . (s:n + 1) . ',}'
   let s:left = '\ze \{0,' . s:n . '}\S/'
   execute 'syntax region carveLineBlockBody contained transparent keepend matchgroup=carveLineBlock' . s:host
-        \ . ' start=/^\s\+\z(:\{3,}\) \+|\s*$/ matchgroup=carveDivFence end=/^\s*\z1:*\s*$/ end=/^' . s:left
+        \ . ' start=/^\z(' . s:in . '\)\z(:\{3,}\) \+|\s*$/ matchgroup=carveDivFence end=/^\s*\z2:*\s*$/ end=/^' . s:left
+        \ . ' end=/^\ze\z1\@!' . s:marker_line . '/'
         \ . ' contains=@carveInline,carveCommentBlock,carveMathDisplay,@Spell'
   execute 'syntax region carveListCommentBlock contained matchgroup=carveCommentFence' . s:host
-        \ . ' start=/^\s\+\z(%\{3,}\).*$/ end=/^\s*\z1%*\s*$/ end=/^\%(\s*\z1%*\s*$\)\@!' . s:left
+        \ . ' start=/^' . s:in . '\z(%\{3,}\).*$/ end=/^\s*\z1%*\s*$/ end=/^\%(\s*\z1%*\s*$\)\@!' . s:left
         \ . ' contains=carveTodo,@Spell'
 endfor
 unlet s:host s:left
