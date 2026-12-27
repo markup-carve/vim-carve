@@ -62,9 +62,19 @@ local uv = vim.uv or vim.loop
 
 -- The buffer that shows `path`, or nil. bufnr() would also take the path as a
 -- pattern and return `a.crv.bak` for `a.crv`; bufadd() returns the buffer that
--- bufexists() found.
+-- bufexists() found. That lookup misses a buffer opened through a file link once
+-- the file was replaced on disk, so compare the resolved paths too.
 local function buffer_for(path)
-  return vim.fn.bufexists(path) == 1 and vim.fn.bufadd(path) or nil
+  if vim.fn.bufexists(path) == 1 then
+    return vim.fn.bufadd(path)
+  end
+  local real = uv.fs_realpath(path)
+  for _, buf in ipairs(real and vim.api.nvim_list_bufs() or {}) do
+    local name = vim.api.nvim_buf_get_name(buf)
+    if name ~= '' and uv.fs_realpath(name) == real then
+      return buf
+    end
+  end
 end
 
 -- Write `data` beside `target`, under a name no other file has.

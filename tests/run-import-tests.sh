@@ -150,6 +150,17 @@ failed, reason = import.import('${WORK}/linked.html', { force = true, open = fal
 assert(failed == nil and reason:match('unsaved'), tostring(reason))
 vim.cmd('bwipeout!')
 
+-- A buffer opened through a file link follows its file when that is replaced.
+vim.loop.fs_symlink('${WORK}/doc.crv', '${WORK}/link.crv')
+vim.cmd('%bwipeout!')
+vim.o.swapfile = false
+vim.cmd('edit ${WORK}/link.crv')
+local link = vim.api.nvim_get_current_buf()
+vim.g.carve_command = '${WORK}/argv'
+assert(import.import('${WORK}/doc.md', { force = true }) == '${WORK}/doc.crv')
+assert(vim.api.nvim_buf_get_lines(link, 0, 1, false)[1]:match('^4 '), 'the linked buffer kept the old text')
+vim.g.carve_command = '${WORK}/ok'
+
 assert(vim.fn.exists(':CarveImport') == 2, ':CarveImport is not defined')
 print('import tests ok')
 LUA
