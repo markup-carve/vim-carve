@@ -404,15 +404,15 @@ let s:run_first = '\%(`\@1<!\|\%(\%(^\|[^\\]\)\\\%(\\\\\)*`\)\@20<=\)'
 execute 'syntax region carveCode matchgroup=carveDelim start=/\%#=1' . s:run_first . s:run_start . '/'
       \ . ' end=/' . s:run_end . '/ oneline keepend contains=@NoSpell'
 " A single-backtick span whose closer is on the next line. A list marker there
-" starts an item, but in a top-level paragraph it is text.
+" starts an item, but outside a list it is text, which carveCodeLines covers.
 let s:run_other = '\%([^`\n]\|``\+`\@!\)*'
-for [s:where, s:not_at] in [['', '\|' . s:marker_line], [' contained containedin=carveParagraph', '']]
-  execute 'syntax region carveCode' . s:where . ' matchgroup=carveDelim start=/\%#=1' . s:run_first . '``\@!\%('
+for [s:group, s:not_at] in [['carveCodeLines', ''], ['carveCode', '\|' . s:marker_line]]
+  execute 'syntax region ' . s:group . ' matchgroup=carveDelim start=/\%#=1' . s:run_first . '``\@!\%('
         \ . s:run_other . '\n\%(' . s:interrupt('[ \t]*') . s:not_at . '\)\@!' . s:run_other . '``\@!\)\@=/'
         \ . ' end=/`\@1<!``\@!/ keepend contains=@NoSpell'
 endfor
 execute 'syntax match carveRawInline /\%#=1' . s:run_first . '\(`\+\)`\@!\%(' . s:run_close . '\)\@>{=[[:alnum:]_+-]\+}/ contains=@NoSpell'
-unlet s:run s:run_close s:run_start s:run_end s:run_first s:run_other s:where s:not_at s:math_display
+unlet s:run s:run_close s:run_start s:run_end s:run_first s:run_other s:group s:not_at s:math_display
 
 " Links, autolinks, images, cross-refs, references.
 syntax region carveLink matchgroup=carveDelim start=/\[/ end=/\]/ oneline keepend
@@ -566,7 +566,7 @@ execute 'syntax match carveOpenerAttrValue /=\@<=' . s:attr_value . '/ contained
 unlet! s:attr_value s:attr_part s:attr_run s:title s:label s:tail s:code_head s:div_head
 
 " Inline cluster (note: no link inside link to avoid recursion).
-syntax cluster carveInlineNoLink contains=carveInclude,carveSnippetUse,carveItalic,carveBold,carveBoldItalic,carveSuper,carveSub,carveCode,carveLiteralInline,carveEscape,carveHardBreak,carveMention,carveTag,carveSymbol,carveTypography,carveForcedItalic,carveForcedBold,carveForcedUnderline,carveForcedStrike,carveForcedHighlight,carveAutolink,carveCrossRef,carveFootRef,carveMathInline,carveCitation,carveCallout
+syntax cluster carveInlineNoLink contains=carveInclude,carveSnippetUse,carveItalic,carveBold,carveBoldItalic,carveSuper,carveSub,carveCode,carveCodeLines,carveLiteralInline,carveEscape,carveHardBreak,carveMention,carveTag,carveSymbol,carveTypography,carveForcedItalic,carveForcedBold,carveForcedUnderline,carveForcedStrike,carveForcedHighlight,carveAutolink,carveCrossRef,carveFootRef,carveMathInline,carveCitation,carveCallout
 syntax cluster carveInline contains=@carveInlineNoLink,carveCommentInline,carveLink,carveImage,carveReferenceImage,carveCollapsedImage,carveSpan,carveFootInline,carveRawInline,carveExtInline,carveInlineAttr,carveCriticIns,carveCriticDel,carveCriticSub,carveCriticCom
 
 " ---------------------------------------------------------------------------
@@ -614,7 +614,7 @@ for s:n in s:item_cols
         \ . (s:n ? '\|^\ze \{0,' . (s:n - 1) . '}\S' : '')
   execute 'syntax region carveListItem' . s:n . ' start=/^\ze' . s:in . s:marker . ' \+\S/'
         \ . ' end=/' . s:end . '/'
-        \ . ' transparent contains=TOP,carveParagraph,carveSnippetDef,' . join(map(range(0, s:n), '"carveListItem" . v:val'), ',')
+        \ . ' transparent contains=TOP,carveParagraph,carveSnippetDef,carveCodeLines,' . join(map(range(0, s:n), '"carveListItem" . v:val'), ',')
   " A list owns indented fences inside a figure. Its unindented boundary
   " returns control to the enclosing div, just as for an ordinary item.
   execute 'syntax region carveFigureItem' . s:n . ' contained transparent keepend'
@@ -622,7 +622,7 @@ for s:n in s:item_cols
         \ . ' start=/^\ze' . s:in . s:marker . ' \+\S/'
         \ . ' end=/^\ze \{0,' . s:n . '}\%(:\{3,}\|`\{3,}\)/'
         \ . ' end=/^\s*\n\ze \{0,' . s:n . '}\S/'
-        \ . ' contains=TOP,carveFigureGroup,carveParagraph,carveSnippetDef,@carveListItems'
+        \ . ' contains=TOP,carveFigureGroup,carveParagraph,carveSnippetDef,carveCodeLines,@carveListItems'
 endfor
 
 " Indented blocks that only open inside a list item: at the top level an
@@ -778,6 +778,7 @@ highlight default link carveCsvString      String
 highlight default link carveTsvString      String
 
 highlight default link carveCode           String
+highlight default link carveCodeLines      carveCode
 highlight default link carveRawInline      String
 
 highlight default link carveLink           Underlined
