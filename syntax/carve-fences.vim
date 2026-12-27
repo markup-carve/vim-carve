@@ -212,7 +212,7 @@ syntax region carveMathBlock
 " every character, which takes a second on a line of 5,000.
 function! s:ListFence(group, tail, body, more) abort
   execute 'syntax region ' . a:group . ' matchgroup=carveCodeFence'
-        \ . ' start=/\%#=1 \@1<=`\@=\%(^\z(\s*\)' . b:carve_fence_lead . '\)\@<=\z(`\{3,}\)' . a:tail . '/'
+        \ . ' start=/\%#=1\%( \@1<=`\)\@=\%(^\z(\s*\)' . b:carve_fence_lead . '\)\@<=\z(`\{3,}\)' . a:tail . '/'
         \ . ' end=/^\s*\z2`*\s*$/ end=/^\ze\%(\z1\s\)\@!\s*\S/'
         \ . ' keepend contains=carveCodeInfo,' . a:body . a:more
 endfunction
