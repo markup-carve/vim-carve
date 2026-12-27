@@ -143,6 +143,8 @@ call s:check(['- $$`oops', '- *b*', '  - $$`x', 'y`', '- c'],
       \ {2: 'carveListBullet', 4: 'carveListMathDisplay', 5: 'carveListBullet'})
 call s:check(['- a', '', '  x `', '  ```', '  b', '  ```', '- c'],
       \ {4: 'carveCodeFence', 6: 'carveCodeFence', 7: 'carveListBullet'})
+call s:check(['- a ` foo ``ok``', '- b `c`'], {2: 'carveListBullet'})
+call s:check(['x `a', '- b` c'], {2: 'carveCode'})
 call s:check(['x `a ``` b', 'c` d', '', '# H'], {2: 'carveCode', 4: 'carveHeading1'})
 
 " A tilde run opens nothing, in a quote either.
