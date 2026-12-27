@@ -63,7 +63,8 @@ from 0.1.
   list after an indented paragraph line, a heading or quote directly under the
   text of a list item (it is colored), and an inline attribute block at the
   start of a lazy line (it is colored too).
-- `commentstring=%% %s` and a minimal list/quote indent.
+- `commentstring=%% %s` and a minimal list/quote indent for new lines. `=` leaves
+  existing lines as they are, because indentation is structure in Carve.
 - Optional concealing (`let g:carve_conceal = 1`) and section folding
   (`let g:carve_folding = 1`).
 - Optional language-server support via
