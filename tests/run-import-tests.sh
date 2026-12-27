@@ -114,6 +114,27 @@ failed, reason = import.import('${WORK}/post.bbcode', { open = false })
 assert(failed == nil and reason:match('not found'), tostring(reason))
 assert(vim.fn.filereadable('${WORK}/post.crv') == 0, 'a missing CLI still wrote a file')
 
+-- Only the target is written: a file that has the temporary name survives.
+vim.g.carve_command = '${WORK}/ok'
+for _, name in ipairs({ 'doc.crv.carveimport', 'doc.crv.carveimport1' }) do
+  local f = assert(io.open('${WORK}/' .. name, 'w'))
+  f:write('unrelated work')
+  f:close()
+end
+assert(import.import('${WORK}/doc.md', { force = true, open = false }) == '${WORK}/doc.crv')
+assert(read('${WORK}/doc.crv.carveimport') == 'unrelated work', 'an unrelated file was overwritten')
+assert(read('${WORK}/doc.crv.carveimport1') == 'unrelated work', 'an unrelated file was overwritten')
+assert(vim.fn.filereadable('${WORK}/doc.crv.carveimport2') == 0, 'the temporary file was left behind')
+
+-- An unsaved buffer whose name only contains the target's name is unrelated.
+vim.cmd('edit ${WORK}/fresh.crv.bak')
+vim.api.nvim_buf_set_lines(0, 0, -1, false, { 'unsaved' })
+local bak = vim.api.nvim_get_current_buf()
+os.rename('${WORK}/page.html', '${WORK}/fresh.html')
+target, reason = import.import('${WORK}/fresh.html')
+assert(target == '${WORK}/fresh.crv', tostring(reason))
+assert(vim.api.nvim_buf_get_lines(bak, 0, -1, false)[1] == 'unsaved', 'an unrelated buffer was reloaded')
+
 assert(vim.fn.exists(':CarveImport') == 2, ':CarveImport is not defined')
 print('import tests ok')
 LUA

@@ -58,6 +58,36 @@ local function fail(msg)
   return nil, msg
 end
 
+local uv = vim.uv or vim.loop
+
+-- The buffer showing exactly `path`, or nil. bufnr() would also take the path
+-- as a pattern and return `a.crv.bak` for `a.crv`.
+local function buffer_for(path)
+  local real = uv.fs_realpath(path)
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    local name = vim.api.nvim_buf_get_name(buf)
+    if name ~= '' and (name == path or (real and uv.fs_realpath(name) == real)) then
+      return buf
+    end
+  end
+end
+
+-- Create an empty file beside `target` under a name nothing else uses.
+local function create_temp(target)
+  for i = 0, 99 do
+    local tmp = target .. '.carveimport' .. (i == 0 and '' or i)
+    local fd, err, code = uv.fs_open(tmp, 'wx', 438) -- 0666, reduced by the umask
+    if fd then
+      uv.fs_close(fd)
+      return tmp
+    end
+    if code ~= 'EEXIST' then
+      return nil, err
+    end
+  end
+  return nil, 'too many temporary files beside it'
+end
+
 --- Convert `file` (default: the current buffer's file) and open the result.
 --- Returns the target path, or nil and a reason.
 ---@param file string|nil
@@ -83,8 +113,8 @@ function M.import(file, opts)
     return fail(file .. ' is already a Carve file')
   end
   for _, path in ipairs({ file, target }) do
-    local buf = vim.fn.bufnr(path)
-    if buf ~= -1 and vim.bo[buf].modified then
+    local buf = buffer_for(path)
+    if buf and vim.bo[buf].modified then
       return fail(path .. ' has unsaved changes; write or discard them first')
     end
   end
@@ -111,8 +141,12 @@ function M.import(file, opts)
   end
 
   -- Write beside the target and rename, so a failed write keeps the old file.
-  local tmp = target .. '.carveimport'
-  local fh, err = io.open(tmp, 'wb')
+  local tmp, err = create_temp(target)
+  if not tmp then
+    return fail('cannot write ' .. target .. ': ' .. tostring(err))
+  end
+  local fh
+  fh, err = io.open(tmp, 'wb')
   local ok = fh and fh:write(stdout)
   ok = fh and fh:close() and ok
   -- vim.fn.rename, unlike os.rename, replaces an existing target on Windows.
@@ -125,8 +159,8 @@ function M.import(file, opts)
   end
 
   if opts.open ~= false then
-    local bufnr = vim.fn.bufnr(target)
-    if bufnr ~= -1 and vim.api.nvim_buf_is_loaded(bufnr) then
+    local bufnr = buffer_for(target)
+    if bufnr and vim.api.nvim_buf_is_loaded(bufnr) then
       vim.api.nvim_buf_call(bufnr, function() vim.cmd('silent! edit!') end)
     end
     local opened, msg = pcall(vim.cmd, 'edit ' .. vim.fn.fnameescape(target))
