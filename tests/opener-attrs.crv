@@ -280,7 +280,7 @@ b
 %% An info string with a backtick opens no fence (C2-B-118).
 
 ```js{title="a`b"}
-%%   ^^ carveCode
+%%   ^^ (none)
 
 ```js "a`b" {k=v}
 # Heading
