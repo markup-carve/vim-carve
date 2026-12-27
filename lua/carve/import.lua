@@ -58,6 +58,56 @@ local function fail(msg)
   return nil, msg
 end
 
+local uv = vim.uv or vim.loop
+
+-- The buffer that shows `path`, or nil. bufnr() would also take the path as a
+-- pattern and return `a.crv.bak` for `a.crv`; bufadd() returns the buffer that
+-- bufexists() found. That lookup misses a buffer opened through a file link once
+-- the file was replaced on disk, so compare the resolved paths too.
+local function buffer_for(path)
+  if vim.fn.bufexists(path) == 1 then
+    return vim.fn.bufadd(path)
+  end
+  local real = uv.fs_realpath(path)
+  for _, buf in ipairs(real and vim.api.nvim_list_bufs() or {}) do
+    local name = vim.api.nvim_buf_get_name(buf)
+    if name ~= '' and uv.fs_realpath(name) == real then
+      return buf
+    end
+  end
+end
+
+-- Write `data` beside `target`, under a name no other file has.
+local function write_temp(target, data)
+  local tmp, fd, err, code
+  for i = 0, 99 do
+    tmp = target .. '.carveimport' .. (i == 0 and '' or i)
+    fd, err, code = uv.fs_open(tmp, 'wx', 438) -- 0666, reduced by the umask
+    if fd or code ~= 'EEXIST' then
+      break
+    end
+  end
+  if not fd then
+    return nil, err
+  end
+  local pos = 0
+  while pos < #data do
+    local written, write_err = uv.fs_write(fd, data:sub(pos + 1), pos)
+    if not written then
+      uv.fs_close(fd)
+      os.remove(tmp)
+      return nil, write_err
+    end
+    pos = pos + written
+  end
+  local closed, close_err = uv.fs_close(fd)
+  if not closed then
+    os.remove(tmp)
+    return nil, close_err
+  end
+  return tmp
+end
+
 --- Convert `file` (default: the current buffer's file) and open the result.
 --- Returns the target path, or nil and a reason.
 ---@param file string|nil
@@ -83,8 +133,8 @@ function M.import(file, opts)
     return fail(file .. ' is already a Carve file')
   end
   for _, path in ipairs({ file, target }) do
-    local buf = vim.fn.bufnr(path)
-    if buf ~= -1 and vim.bo[buf].modified then
+    local buf = buffer_for(path)
+    if buf and vim.bo[buf].modified then
       return fail(path .. ' has unsaved changes; write or discard them first')
     end
   end
@@ -111,22 +161,20 @@ function M.import(file, opts)
   end
 
   -- Write beside the target and rename, so a failed write keeps the old file.
-  local tmp = target .. '.carveimport'
-  local fh, err = io.open(tmp, 'wb')
-  local ok = fh and fh:write(stdout)
-  ok = fh and fh:close() and ok
+  local tmp, err = write_temp(target, stdout)
   -- vim.fn.rename, unlike os.rename, replaces an existing target on Windows.
-  if ok and vim.fn.rename(tmp, target) ~= 0 then
-    ok, err = false, 'rename failed'
-  end
-  if not ok then
+  if tmp and vim.fn.rename(tmp, target) ~= 0 then
     os.remove(tmp)
+    tmp, err = nil, 'rename failed'
+  end
+  if not tmp then
     return fail('cannot write ' .. target .. ': ' .. tostring(err))
   end
 
   if opts.open ~= false then
-    local bufnr = vim.fn.bufnr(target)
-    if bufnr ~= -1 and vim.api.nvim_buf_is_loaded(bufnr) then
+    local bufnr = buffer_for(target)
+    -- A link to a target that did not exist yet is only found now.
+    if bufnr and vim.api.nvim_buf_is_loaded(bufnr) and not vim.bo[bufnr].modified then
       vim.api.nvim_buf_call(bufnr, function() vim.cmd('silent! edit!') end)
     end
     local opened, msg = pcall(vim.cmd, 'edit ' .. vim.fn.fnameescape(target))

@@ -114,6 +114,60 @@ failed, reason = import.import('${WORK}/post.bbcode', { open = false })
 assert(failed == nil and reason:match('not found'), tostring(reason))
 assert(vim.fn.filereadable('${WORK}/post.crv') == 0, 'a missing CLI still wrote a file')
 
+-- Only the target is written: a file that has the temporary name survives.
+vim.g.carve_command = '${WORK}/ok'
+for _, name in ipairs({ 'doc.crv.carveimport', 'doc.crv.carveimport1' }) do
+  local f = assert(io.open('${WORK}/' .. name, 'w'))
+  f:write('unrelated work')
+  f:close()
+end
+assert(import.import('${WORK}/doc.md', { force = true, open = false }) == '${WORK}/doc.crv')
+assert(read('${WORK}/doc.crv.carveimport') == 'unrelated work', 'an unrelated file was overwritten')
+assert(read('${WORK}/doc.crv.carveimport1') == 'unrelated work', 'an unrelated file was overwritten')
+assert(vim.fn.filereadable('${WORK}/doc.crv.carveimport2') == 0, 'the temporary file was left behind')
+
+-- An unsaved buffer whose name only contains the target's name is unrelated.
+vim.cmd('edit ${WORK}/fresh.crv.bak')
+vim.api.nvim_buf_set_lines(0, 0, -1, false, { 'unsaved' })
+local bak = vim.api.nvim_get_current_buf()
+os.rename('${WORK}/page.html', '${WORK}/fresh.html')
+target, reason = import.import('${WORK}/fresh.html')
+assert(target == '${WORK}/fresh.crv', tostring(reason))
+assert(vim.api.nvim_buf_get_lines(bak, 0, -1, false)[1] == 'unsaved', 'an unrelated buffer was reloaded')
+
+-- The same file under another path, by a linked folder or a hard link, is not.
+vim.loop.fs_symlink('${WORK}', '${WORK}/alias')
+vim.cmd('edit ${WORK}/linked.crv')
+vim.api.nvim_buf_set_lines(0, 0, -1, false, { 'typed' })
+os.rename('${WORK}/fresh.html', '${WORK}/linked.html')
+failed, reason = import.import('${WORK}/alias/linked.html', { force = true })
+assert(failed == nil and reason:match('unsaved'), tostring(reason))
+vim.cmd('bwipeout!')
+vim.loop.fs_link('${WORK}/linked.html', '${WORK}/hard.html')
+vim.cmd('edit ${WORK}/hard.html')
+vim.api.nvim_buf_set_lines(0, 0, -1, false, { 'typed' })
+failed, reason = import.import('${WORK}/linked.html', { force = true, open = false })
+assert(failed == nil and reason:match('unsaved'), tostring(reason))
+vim.cmd('bwipeout!')
+
+-- A buffer opened through a file link follows its file when that is replaced.
+vim.loop.fs_symlink('${WORK}/doc.crv', '${WORK}/link.crv')
+vim.cmd('%bwipeout!')
+vim.o.swapfile = false
+vim.cmd('edit ${WORK}/link.crv')
+local link = vim.api.nvim_get_current_buf()
+vim.g.carve_command = '${WORK}/argv'
+assert(import.import('${WORK}/doc.md', { force = true }) == '${WORK}/doc.crv')
+assert(vim.api.nvim_buf_get_lines(link, 0, 1, false)[1]:match('^4 '), 'the linked buffer kept the old text')
+vim.g.carve_command = '${WORK}/ok'
+vim.loop.fs_symlink('${WORK}/late.crv', '${WORK}/early.crv')
+vim.cmd('edit ${WORK}/early.crv')
+vim.api.nvim_buf_set_lines(0, 0, -1, false, { 'typed' })
+local early = vim.api.nvim_get_current_buf()
+os.rename('${WORK}/linked.html', '${WORK}/late.html')
+import.import('${WORK}/late.html', { force = true })
+assert(vim.api.nvim_buf_get_lines(early, 0, 1, false)[1] == 'typed', 'unsaved edits were discarded')
+
 assert(vim.fn.exists(':CarveImport') == 2, ':CarveImport is not defined')
 print('import tests ok')
 LUA
