@@ -360,15 +360,23 @@ let s:opaque = '\%(!\=' . s:link_label . '(' . s:link_dest . s:link_title . ')'
 " Emphasis. Carve: /italic/ *bold* _underline_ ~strike~ =highlight=
 " (bare ^..^ / ,..., are NOT sup/sub -- only braced {^..^} / {,..,} are).
 "
-" Flanking: an opener follows neither a word character nor its own delimiter
+" Flanking: an opener follows neither a letter, a digit nor its own delimiter
 " and precedes a non-space that is not the delimiter again; a closer follows a
 " non-space and precedes no letter or digit. So `snake_case_name`, `a/b/c`,
-" `2*3*4`, `key=value=x`, `==x==` and the slashes of a URL stay literal.
+" `2*3*4`, `key=value=x`, `==x==` and the slashes of a URL stay literal. A run
+" that holds its own delimiter between two letters or digits is text as well,
+" as in `/usr/bin/` (C2-I-053).
 " `=` also never opens before `>`, the tail of the `=>` and `==>` arrows.
 "
 " A run may cross ONE line break: the start looks ahead for a closer on its
 " own line or the next, so an opener with no closer opens nothing.
-let s:wordch = '[[:alnum:]\u00aa\u00b5\u00ba\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u02ff\u0370-\u03ff\u0400-\u052f\u0590-\u06ff\u0900-\u0dff\u0e00-\u0eff\u1100-\u11ff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]'
+let s:wordch = '[[:alnum:]\u00aa\u00b5\u00ba\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u02ff\u0370-\u03ff\u0400-\u052f\u0590-\u06ff\u0900-\u0dff\u0e00-\u0eff\u1100-\u11ff\u1e00-\u1eff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]'
+" Escapes, code spans, bracket constructs and braced blocks: a delimiter inside
+" one neither closes a run nor counts as one between two letters.
+let s:held = '[!<\[\\\x60{]\@=\%(\\[^[:alnum:][:space:]]\|\%x60[^\x60\n]\+\%x60\|\%x60\{2}[^\n]\{-}\%x60\{2}'
+      \ . '\|!\=' . s:link_label . '\%((' . s:link_dest . s:link_title . ')\|[[{]\@=\)'
+      \ . '\|\[\^[^]\n]\+\]\|[\^[:alnum:]]\@1<=\[[^][\n]*\]\|{[^{} \n][^{}\n]*}'
+      \ . '\|' . s:url_autolink . '\|' . s:email_autolink . '\)'
 function! s:emphasis(group, delim, extra_open, contains) abort
   let l:d = a:delim
   " `\%#=2` keeps these on the NFA engine: the backtracking fallback Vim uses on a
@@ -377,14 +385,15 @@ function! s:emphasis(group, delim, extra_open, contains) abort
   " of s:wordch, so the second lookahead still decides Unicode boundaries.
   " Scan plain text in runs and test links only at their sigils. Keep each
   " atom committed so a delimiter in a destination cannot be retried as text.
-  let l:plain = '[^!<\[\n' . substitute(l:d, '\\', '', 'g') . ']\+'
-  let l:atom = '\%(' . l:plain . '\|' . s:opaque . '\|[!<\[]\|' . l:d . '\)\@>'
-  let l:open = '\%#=2\%(\w\|' . l:d . '\)\@1<!' . l:d . '\%(\s\|' . l:d . a:extra_open . '\)\@!'
-        \ . '\%(\%([^\n]*\n\)\=[^\n]\{-}\S' . l:d . '[A-Za-z0-9]\@!\)\@='
-        \ . '\%(\%([^\n]*\n\)\=\%(' . l:atom . '\)\{-}\S\@1<=' . l:d . s:wordch . '\@!\)\@='
-  let l:close = '\%#=2\S\@1<=' . l:d . s:wordch . '\@!'
-  execute 'syntax region ' . a:group . ' matchgroup=carveDelim start=`' . l:open . '` end=`' . l:close . '`'
-        \ . ' skip=`' . s:opaque . '` keepend contains=' . a:contains . ' concealends'
+  let l:end = '\S\@1<=' . l:d . s:wordch . '\@!'
+  let l:plain = '[^!<\[\\\x60{\n' . substitute(l:d, '\\', '', 'g') . ']\+'
+  let l:atom = '\%(' . l:plain . '\|' . s:held . '\|[!<\[\\\x60{]'
+        \ . '\|' . s:wordch . '\@1<!' . l:d . '\)\@>'
+  let l:open = '\%#=2\%(' . s:wordch . '\|' . l:d . '\)\@1<!' . l:d . '\%(\s\|' . l:d . a:extra_open . '\)\@!'
+        \ . '\%(\%([^\n]*\n\)\=[^\n]\{-}\%([^\\[:space:]]\|\\\\\)' . l:d . '[A-Za-z0-9]\@!\)\@='
+        \ . '\%(\%(' . l:atom . '\)\{-}\%(\n\%(' . l:atom . '\)\{-}\)\{-,1}' . l:end . '\)\@='
+  execute 'syntax region ' . a:group . ' matchgroup=carveDelim start=`' . l:open . '` end=`\%#=2' . l:end . '`'
+        \ . ' skip=`' . s:held . '` keepend contains=' . a:contains . ' concealends'
 endfunction
 call s:emphasis('carveItalic', '/', '', 'carveEscape')
 call s:emphasis('carveBold', '\*', '', 'carveEscape,carveItalic')

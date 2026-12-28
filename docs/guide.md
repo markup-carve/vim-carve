@@ -49,7 +49,8 @@ from 0.1.
   non-ASCII character are not recognized, so a delimiter inside one can still
   close the run.
 - A bare delimiter needs a word boundary outside it, so `snake_case_name`,
-  `a/b/c` and `2*3*4` stay literal. A run, and a single-backtick code span,
+  `a/b/c` and `2*3*4` stay literal. A run with its own delimiter between two
+  letters or digits is text too, as in `/usr/bin/`. A run, and a single-backtick code span,
   may cross one line break.
 - Block context follows the engine where a line-based highlighter can see it:
   only a code fence, a `:::` fence, a `%%%` comment fence, a table row and a

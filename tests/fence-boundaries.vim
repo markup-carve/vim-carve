@@ -240,6 +240,36 @@ call s:check(['x `a ``` b', 'c` d', '', '# H'], {2: 'carveCodeNext', 4: 'carveHe
 " A tilde run opens nothing, in a quote either.
 call s:check(['> ~~~', '> x', '> ~~~'], {1: 'carveBlockquote', 2: 'carveBlockquote'})
 
+" Emphasis reads word boundaries and its own delimiter as the engine does
+" (C2-I-047, C2-I-053).
+set encoding=utf-8
+for [text, want] in [['é/x/', ''], ['漢*字*', ''], ['ế/x/', ''], ['/x/ế', ''], ['1/x/', ''],
+      \ ['/usr/bin/', ''], ['*a*b*', ''], ['/a b/c d/', ''], ['/漢/字/', ''], ['*a\*', ''],
+      \ ['_/ok/', '_{ok}'], ['a_*b*', 'a_{b}'], ['-/x/', '-{x}'], ['/etc/ or /usr/bin/', '{etc} or /usr/bin/'],
+      \ ['*a\* b*', '{a\* b}'], ['/a\/b c/ d', '{a\/b c} d'], ['*a\\* b*', '{a\\} b*'],
+      \ ['/a `x/y` b/', '{a `x/y` b}'], ['/a [x/y][r] b/', '{a [x/y][r] b}'], ['/a [x/y]{.c} b/', '{a [x/y]{.c} b}'],
+      \ ['/a :kbd[x/y] b/', '{a :kbd[x/y] b}'], ['/a [^x/y] b/', '{a [^x/y] b}'], ['/a {k=x/y} b/', '{a {k=x/y} b}'],
+      \ ['/a {=x/y=} b/', '{a {=x/y=} b}'], ['/a [x/y] b/', '']]
+  for text in [text, '| ' . text . ' |']
+    silent %delete _
+    call setline(1, text)
+    let got = ''
+    let open = 0
+    for col in range(1, strlen(text))
+      if synIDattr(synID(1, col, 1), 'name') ==# 'carveDelim' && text[col - 1] =~# '[*/]'
+        let got .= open ? '}' : '{'
+        let open = !open
+      else
+        let got .= text[col - 1]
+      endif
+    endfor
+    call assert_equal(text[0] ==# '|' ? '| ' . (want ==# '' ? text[2:-3] : want) . ' |' : (want ==# '' ? text : want), got)
+  endfor
+endfor
+" A delimiter between two letters rules out a run over the line break too.
+call s:check(['/usr/bin', '/x/'], {1: '', 2: 'carveDelim'})
+call s:check(['*a b', 'c\* d* e'], {1: 'carveDelim', 2: 'carveBold'})
+
 " An unmatched backtick on a long line stays within 'maxmempattern' (E363).
 let v:errmsg = ''
 let long = repeat('plain words ', 420)
