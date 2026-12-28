@@ -49,8 +49,8 @@ let s:marker_attr = '\%({ *\%([#.:]\|[[:alpha:]_][[:alnum:]_-]*=\|\a[[:alnum:]_-
 let s:marker_one = '\%([-*]\|\%(\d\{1,9}\|' . s:lower . '\)[.)]\|' . s:upper . ')\|\.\)' . s:marker_attr
 let s:marker_two = s:upper . '\.' . s:marker_attr
 let s:marker = '\%(' . s:marker_one . '\|' . s:marker_two . '\%(  \)\@=\)'
-" The list marker and task box a code fence may stand behind on its line.
-let s:fence_lead = '\%(\%(' . s:marker_one . ' \|' . s:marker_two . '  \)\%( *\|\[[ xX_\/!>?-]\] \+\)\)\='
+" A list marker and task box in front of a code fence. There may be several.
+let s:fence_lead = '\%(\%(' . s:marker_one . ' \|' . s:marker_two . '  \)\%( *\|\[[ xX_\/!>?-]\] \+\)\)'
 let s:marker_line = '[ \t]*' . s:marker . ' \+\S'
 " A run of glued valid attribute blocks (C2-I-028 to C2-I-034). A bare key never
 " starts with `_` (C2-I-031), so `{_x}` is a braced underline, not a block.
@@ -226,7 +226,7 @@ execute 'syntax region carveLiteralInline matchgroup=carveLiteralDelim'
 let s:title = '"\%([^"\\]\|\\.\)*"'
 let s:label = '\[[^]]*\]'
 let s:tail = '\%( \+' . s:title . '\)\=\%( \+' . s:label . '\)\= *'
-let s:code_head = '^\s*' . s:fence_lead . '`\{3,}\%([^`]*`\)\@! \=\%([#+./[:alnum:]_-]\+' . s:tail
+let s:code_head = '^\s*' . s:fence_lead . '*`\{3,}\%([^`]*`\)\@! \=\%([#+./[:alnum:]_-]\+' . s:tail
       \ . '\|' . s:title . '\%( \+' . s:label . '\)\= *\|' . s:label . ' *\)\='
 let s:div_head = '^\%([ \t]*> \)*[ \t]*:\{3,}\%( *[[:alnum:]_-]\+' . s:tail
       \ . '\| \+' . s:title . '\%( \+' . s:label . '\)\= *\| \+' . s:label . ' *\| \+\)'

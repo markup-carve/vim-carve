@@ -168,6 +168,24 @@ for [marker, pad] in [['- ', '  '], ['1. ', '   '], ['- [x] ', '  '], ['-{.c} ',
           \ {1: marker[0] ==# '1' ? 'carveListNumber' : 'carveListBullet', 2: group, 3: 'carveCodeFence', 5: 'carveHeading1'})
   endfor
 endfor
+" Behind several markers as well (C2-B-057). An unclosed one ends at a line that is
+" not indented past the last marker.
+for [marker, width] in [['- - ', 4], ['1. - ', 5], ['- - - ', 6], ['- - [x] ', 4], ['-   - ', 6],
+      \ ['  - - ', 6], ['- 10. ', 6], ['- [ ] - ', 8], ['- -{.c} ', 4], ['-{.a .b} - ', 11]]
+  for [tag, group] in [['', 'carveCodeBlock'], ['text', 'carveCodeBlock'], [' =html', 'carveRawBlock'], ['math', 'carveMathBlock']]
+    let pad = repeat(' ', width)
+    call s:check([marker . '```' . tag, pad . '# x', '', pad . 'y', pad . '```', '', '= Real'],
+          \ {2: group, 4: group, 5: 'carveCodeFence', 7: 'carveHeading1'})
+  endfor
+endfor
+call s:column(['- - ```js', '    x = 1', '    ```', '', '= Real'], 2, '1', 'javaScriptNumber')
+call s:check(['- - ```js', '    x', '    ```', '', '= Real'], {3: 'carveCodeFence', 5: 'carveHeading1'})
+call s:check(['- - ```', '   x', '  - b', '', '= Real'], {2: 'carveCodeBlock', 3: 'carveListBullet', 5: 'carveHeading1'})
+call s:check(['  - 10. ```', '     x', '    - b'], {2: 'carveCodeBlock', 3: 'carveListBullet'})
+call s:check(['- - ```', '- b', '', '= Real'], {2: 'carveListBullet', 4: 'carveHeading1'})
+call s:check(['- - a ``` b', '', '= Real'], {3: 'carveHeading1'})
+call s:column(['- - ```js "Title"', '    x'], 1, 'Title', 'carveCodeTitle')
+call s:column(['- - ```js {.a}', '    x'], 1, 'a}', 'carveAttrClass')
 call s:check(['- ```js', '  /*', '  ```', '# H'], {3: 'carveCodeFence', 4: 'carveHeading1'})
 call s:check(['- ```', '  a', '', '  b', '- z', '', '# H'],
       \ {4: 'carveCodeBlock', 5: 'carveListBullet', 7: 'carveHeading1'})
