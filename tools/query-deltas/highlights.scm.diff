@@ -1,23 +1,27 @@
+5c5
+<   (#match? @_heading.marker "^[#=] +$"))
+---
+>   (#match? @_heading.marker "^[ \t]*[#=] +$"))
 9c9
 <   (#match? @_heading.marker "^(##|==) +$"))
 ---
->   (#match? @_heading.marker "^(##|[=][=]) +$"))
+>   (#match? @_heading.marker "^[ \t]*(##|[=][=]) +$"))
 13c13
 <   (#match? @_heading.marker "^(###|===) +$"))
 ---
->   (#match? @_heading.marker "^(###|[=][=][=]) +$"))
+>   (#match? @_heading.marker "^[ \t]*(###|[=][=][=]) +$"))
 17c17
 <   (#match? @_heading.marker "^(####|====) +$"))
 ---
->   (#match? @_heading.marker "^(####|[=][=][=][=]) +$"))
+>   (#match? @_heading.marker "^[ \t]*(####|[=][=][=][=]) +$"))
 21c21
 <   (#match? @_heading.marker "^(#####|=====) +$"))
 ---
->   (#match? @_heading.marker "^(#####|[=][=][=][=][=]) +$"))
+>   (#match? @_heading.marker "^[ \t]*(#####|[=][=][=][=][=]) +$"))
 25c25
 <   (#match? @_heading.marker "^(######|======) +$"))
 ---
->   (#match? @_heading.marker "^(######|[=][=][=][=][=][=]) +$"))
+>   (#match? @_heading.marker "^[ \t]*(######|[=][=][=][=][=][=]) +$"))
 102a103
 > ; Before any other character the `=` is text, as in `|=SUM(A1)|`.
 104c105

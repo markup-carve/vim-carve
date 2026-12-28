@@ -168,6 +168,25 @@ for [marker, pad] in [['- ', '  '], ['1. ', '   '], ['- [x] ', '  '], ['-{.c} ',
           \ {1: marker[0] ==# '1' ? 'carveListNumber' : 'carveListBullet', 2: group, 3: 'carveCodeFence', 5: 'carveHeading1'})
   endfor
 endfor
+" Behind several markers as well (C2-B-057). An unclosed one ends at a line that is
+" not indented past the last marker.
+for [marker, width] in [['- - ', 4], ['1. - ', 5], ['- - - ', 6], ['- - [x] ', 4], ['-   - ', 6],
+      \ ['  - - ', 6], ['- 10. ', 6], ['- [ ] - ', 8], ['- -{.c} ', 4], ['-{.a .b} - ', 11]]
+  for [tag, group] in [['', 'carveCodeBlock'], ['text', 'carveCodeBlock'], [' =html', 'carveRawBlock'], ['math', 'carveMathBlock']]
+    let pad = repeat(' ', width)
+    call s:check([marker . '```' . tag, pad . '# x', '', pad . 'y', pad . '```', '', '= Real'],
+          \ {2: group, 4: group, 5: 'carveCodeFence', 7: 'carveHeading1'})
+  endfor
+endfor
+call s:column(['- - ```js', '    x = 1', '    ```', '', '= Real'], 2, '1', 'javaScriptNumber')
+call s:check(['- - ```js', '    x', '    ```', '', '= Real'], {3: 'carveCodeFence', 5: 'carveHeading1'})
+call s:check(['- - ```', '   x', '  - b', '', '= Real'], {2: 'carveCodeBlock', 3: 'carveListBullet', 5: 'carveHeading1'})
+call s:check(['  - 10. ```', '     x', '    - b'], {2: 'carveCodeBlock', 3: 'carveListBullet'})
+call s:check(['- - ```', '- b', '', '= Real'], {2: 'carveListBullet', 4: 'carveHeading1'})
+call s:check(['- - a ``` b', '', '= Real'], {3: 'carveHeading1'})
+call s:column(['- `code` - ```js', '  *inside*'], 2, 'inside', 'carveBold')
+call s:column(['- - ```js "Title"', '    x'], 1, 'Title', 'carveCodeTitle')
+call s:column(['- - ```js {.a}', '    x'], 1, 'a}', 'carveAttrClass')
 call s:check(['- ```js', '  /*', '  ```', '# H'], {3: 'carveCodeFence', 4: 'carveHeading1'})
 call s:check(['- ```', '  a', '', '  b', '- z', '', '# H'],
       \ {4: 'carveCodeBlock', 5: 'carveListBullet', 7: 'carveHeading1'})
@@ -222,6 +241,57 @@ call s:check(['x `a ``` b', 'c` d', '', '# H'], {2: 'carveCodeNext', 4: 'carveHe
 " A tilde run opens nothing, in a quote either.
 call s:check(['> ~~~', '> x', '> ~~~'], {1: 'carveBlockquote', 2: 'carveBlockquote'})
 
+" Emphasis reads word boundaries and its own delimiter as the engine does
+" (C2-I-047, C2-I-053).
+set encoding=utf-8
+for [text, want] in [['é/x/', ''], ['漢*字*', ''], ['ế/x/', ''], ['/x/ế', ''], ['1/x/', ''],
+      \ ['/usr/bin/', ''], ['*a*b*', ''], ['/a b/c d/', ''], ['/漢/字/', ''], ['*a\*', ''],
+      \ ['_/ok/', '_{ok}'], ['a_*b*', 'a_{b}'], ['-/x/', '-{x}'], ['/etc/ or /usr/bin/', '{etc} or /usr/bin/'],
+      \ ['*a\* b*', '{a\* b}'], ['/a\/b c/ d', '{a\/b c} d'], ['*a\\* b*', '{a\\} b*'],
+      \ ['/a `x/y` b/', '{a `x/y` b}'], ['/a [x/y][r] b/', '{a [x/y][r] b}'], ['/a [x/y]{.c} b/', '{a [x/y]{.c} b}'],
+      \ ['/a :kbd[x/y] b/', '{a :kbd[x/y] b}'], ['/a [^x/y] b/', '{a [^x/y] b}'], ['/a {k=x/y} b/', '{a {k=x/y} b}'],
+      \ ['/a {=x/y=} b/', '{a {=x/y=} b}'], ['/a [x/y] b/', ''], ['/a [see][a/b] b/', '{a [see][a/b] b}'],
+      \ ['/a ```x `` p/q``` b/', '{a ```x `` p/q``` b}'], ['/a ``x ` p/q`` b/', '{a ``x ` p/q`` b}'],
+      \ ['،/x/', '،{x}'], ['ی،*b*', 'ی،{b}'], ['की/x/', 'की{x}'], ['ی/x/', ''], ['*किताब*ें x', '']]
+  for text in [text, '| ' . text . ' |']
+    silent %delete _
+    call setline(1, text)
+    let got = ''
+    let open = 0
+    for col in range(1, strlen(text))
+      if synIDattr(synID(1, col, 1), 'name') ==# 'carveDelim' && text[col - 1] =~# '[*/]'
+        let got .= open ? '}' : '{'
+        let open = !open
+      else
+        let got .= text[col - 1]
+      endif
+    endfor
+    call assert_equal(text[0] ==# '|' ? '| ' . (want ==# '' ? text[2:-3] : want) . ' |' : (want ==# '' ? text : want), got)
+  endfor
+endfor
+" A delimiter between two letters rules out a run over the line break too.
+call s:check(['/usr/bin', '/x/'], {1: '', 2: 'carveDelim'})
+call s:check(['*a b', 'c\* d* e'], {1: 'carveDelim', 2: 'carveBold'})
+" A code span over the line break holds one as well.
+call s:check(['/a `x/y', 'z` b/'], {1: 'carveDelim'})
+
+" An indented heading, unless it is a lazy line of the text above it.
+call s:check(['  # H', '', "\t## H", '', '   === H'], {1: 'carveHeading1', 3: 'carveHeading2', 5: 'carveHeading3'})
+call s:check(['{.c}', '  # H', '%% c', ' # H', '```', 'x', '```', '  # H'], {2: 'carveHeading1', 4: 'carveHeading1', 8: 'carveHeading1'})
+call s:check(['::: note', '  # H', ':::', '  # H'], {2: 'carveHeading1', 4: 'carveHeading1'})
+call s:check(['  # A', '  ## B', ' # C', '', '| a | b | %% c', '  # D', '', '  # A', '   # b'],
+      \ {1: 'carveHeading1', 2: 'carveHeading2', 3: 'carveHeading1', 6: 'carveHeading1', 8: 'carveHeading1', 9: ''})
+call s:check(['---', 'a: b', '---', '  # A', '  # B'], {3: 'carveFrontmatterFence', 4: 'carveHeading1', 5: 'carveHeading1'})
+call s:check(['a', '  # b', '', '# A', '  # b', '', '  a', '  # b', '', '> q', '  # b'], {2: '', 5: '', 8: '', 11: ''})
+
+" A metadata block with a format name below the start of the file.
+call s:check(['p', '', '--- yaml', 'a: *b*', '', '# c', '---', '# H'],
+      \ {3: 'carveFrontmatterFence', 4: 'carveFrontmatter', 6: 'carveFrontmatter', 7: 'carveFrontmatterFence', 8: 'carveHeading1'})
+call s:check(['- a', '', '---toml', 'a', '---', '', '{.c}', '--- x', 'a'], {3: 'carveFrontmatterFence', 8: 'carveFrontmatterFence', 9: 'carveFrontmatter'})
+call s:check(['p', '--- yaml', 'a', '---', '# b', '', '---', 'a', '', '  --- yaml', '', '--- a-b'],
+      \ {2: 'carveTypography', 3: '', 7: 'carveTypography', 8: '', 10: '', 12: 'carveTypography'})
+call s:check(['::: figure', '', '--- yaml', 'a', ':::', '', '# H'], {3: 'carveTypography', 5: 'carveFigureGroupFence', 7: 'carveHeading1'})
+
 " An unmatched backtick on a long line stays within 'maxmempattern' (E363).
 let v:errmsg = ''
 let long = repeat('plain words ', 420)
@@ -257,6 +327,37 @@ call setline(1, ['```text'] + repeat(['x'], 450) + ['# in', '```', '', '# out'])
 setlocal syntax=carve
 call assert_equal('carveCodeBlock', synIDattr(synID(452, 1, 1), 'name'))
 call assert_equal('carveHeading1', synIDattr(synID(455, 1, 1), 'name'))
+
+" A jump into a longer one tells code from text by the fences below.
+function! s:jump(lines, expected) abort
+  for [line, group] in items(a:expected)
+    silent %delete _
+    call setline(1, a:lines)
+    setlocal syntax=carve
+    call assert_equal(group, synIDattr(synID(str2nr(line), 1, 1), 'name'),
+          \ printf('jump to line %s of %s', line, string(filter(copy(a:lines), 'v:val !=# "text"'))))
+  endfor
+endfunction
+let text = repeat(['text'], 3000)
+for opener in ['```txt', '```js', '```', '- ```', '- - ```js']
+  call s:jump([opener] + text + ['# in', '```', '', '# H'],
+        \ {1500: 'carveCodeBlock', 3002: 'carveCodeBlock', 3003: 'carveCodeFence', 3005: 'carveHeading1'})
+endfor
+call s:jump(['```'] + text + ['# in', '', '```', '', '```js', 'x', '```'], {3002: 'carveCodeBlock'})
+call s:jump(['```'] + text + ['# in', '```', '', '```', 'x', '```', '# H', '- ```', '  x', '  ```'],
+      \ {3002: 'carveCodeBlock', 3006: 'carveCodeBlock', 3008: 'carveHeading1'})
+" A longer fence holds shorter ones.
+let inner = ['```js', 'x', '```', '# in', '```', '# in', '```']
+call s:jump(['````md'] + text + inner + ['````', '# H'], {3005: 'carveCodeBlock', 3007: 'carveCodeBlock', 3010: 'carveHeading1'})
+call s:jump(text + ['', '# H', '````', '```', 'x', '````', '# H'], {3002: 'carveHeading1', 3005: 'carveCodeBlock', 3007: 'carveHeading1'})
+" Text stays text: in front of blocks, of an opener without a closer and of a run
+" that is no fence.
+for below in [['```', 'x', '```'], ['```js', 'x', '```'], ['- ```', '  x', '  ```'], ['```'], ['```', 'x'], ['````'],
+      \ ['> ```', '> x', '> ```'], ['~~~'], ['a ```'], ['``` a ` b'], ['```', 'x', '```', '', '```js', 'x']]
+  call s:jump(text + ['', '# H', ''] + below, {3002: 'carveHeading1'})
+endfor
+" The sync rules of the included languages do not apply.
+call assert_notmatch('C-style', execute('syntax sync'))
 
 let g:carve_fenced_languages = ['xml']
 setlocal syntax=carve

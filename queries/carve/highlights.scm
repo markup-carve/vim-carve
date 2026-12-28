@@ -2,27 +2,27 @@
 
 ((heading
   (marker) @_heading.marker) @markup.heading.1
-  (#match? @_heading.marker "^[#=] +$"))
+  (#match? @_heading.marker "^[ \t]*[#=] +$"))
 
 ((heading
   (marker) @_heading.marker) @markup.heading.2
-  (#match? @_heading.marker "^(##|[=][=]) +$"))
+  (#match? @_heading.marker "^[ \t]*(##|[=][=]) +$"))
 
 ((heading
   (marker) @_heading.marker) @markup.heading.3
-  (#match? @_heading.marker "^(###|[=][=][=]) +$"))
+  (#match? @_heading.marker "^[ \t]*(###|[=][=][=]) +$"))
 
 ((heading
   (marker) @_heading.marker) @markup.heading.4
-  (#match? @_heading.marker "^(####|[=][=][=][=]) +$"))
+  (#match? @_heading.marker "^[ \t]*(####|[=][=][=][=]) +$"))
 
 ((heading
   (marker) @_heading.marker) @markup.heading.5
-  (#match? @_heading.marker "^(#####|[=][=][=][=][=]) +$"))
+  (#match? @_heading.marker "^[ \t]*(#####|[=][=][=][=][=]) +$"))
 
 ((heading
   (marker) @_heading.marker) @markup.heading.6
-  (#match? @_heading.marker "^(######|[=][=][=][=][=][=]) +$"))
+  (#match? @_heading.marker "^[ \t]*(######|[=][=][=][=][=][=]) +$"))
 
 (thematic_break) @string.special
 

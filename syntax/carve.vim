@@ -14,12 +14,6 @@ endif
 let s:save_cpo = &cpo
 set cpo&vim
 
-" A sync start inside a fence reads its closer as an opener. From the start of
-" the file would be exact, but a slow jump exceeds 'redrawtime' and turns the
-" highlighting off.
-syntax sync minlines=500
-" A lone `+` reads the line below it, so an edit there redraws it too.
-syntax sync linebreaks=1
 syntax spell toplevel
 
 " ---------------------------------------------------------------------------
@@ -49,8 +43,8 @@ let s:marker_attr = '\%({ *\%([#.:]\|[[:alpha:]_][[:alnum:]_-]*=\|\a[[:alnum:]_-
 let s:marker_one = '\%([-*]\|\%(\d\{1,9}\|' . s:lower . '\)[.)]\|' . s:upper . ')\|\.\)' . s:marker_attr
 let s:marker_two = s:upper . '\.' . s:marker_attr
 let s:marker = '\%(' . s:marker_one . '\|' . s:marker_two . '\%(  \)\@=\)'
-" The list marker and task box a code fence may stand behind on its line.
-let s:fence_lead = '\%(\%(' . s:marker_one . ' \|' . s:marker_two . '  \)\%( *\|\[[ xX_\/!>?-]\] \+\)\)\='
+" A list marker and task box in front of a code fence. There may be several.
+let s:fence_lead = '\%(\%(' . s:marker_one . ' \|' . s:marker_two . '  \)\%( *\|\[[ xX_\/!>?-]\] \+\)\)'
 let s:marker_line = '[ \t]*' . s:marker . ' \+\S'
 " A run of glued valid attribute blocks (C2-I-028 to C2-I-034). A bare key never
 " starts with `_` (C2-I-031), so `{_x}` is a braced underline, not a block.
@@ -105,12 +99,21 @@ endfunction
 " ---------------------------------------------------------------------------
 " Headings: = .. ====== or # .. ###### (C2-B-151, C2-B-152)
 " ---------------------------------------------------------------------------
-syntax match carveHeading1 /^\%(#\|=\) \+\S\@=.*$/      contains=@carveInline,carveLineVerbatim,carveTrailingComment,@Spell
-syntax match carveHeading2 /^\%(##\|==\) \+\S\@=.*$/     contains=@carveInline,carveLineVerbatim,carveTrailingComment,@Spell
-syntax match carveHeading3 /^\%(###\|===\) \+\S\@=.*$/    contains=@carveInline,carveLineVerbatim,carveTrailingComment,@Spell
-syntax match carveHeading4 /^\%(####\|====\) \+\S\@=.*$/   contains=@carveInline,carveLineVerbatim,carveTrailingComment,@Spell
-syntax match carveHeading5 /^\%(#####\|=====\) \+\S\@=.*$/  contains=@carveInline,carveLineVerbatim,carveTrailingComment,@Spell
-syntax match carveHeading6 /^\%(######\|======\) \+\S\@=.*$/ contains=@carveInline,carveLineVerbatim,carveTrailingComment,@Spell
+" An indented heading directly under text is part of that text, so it needs a
+" blank line, an attribute or comment line, or the end of a block above it. It
+" may follow another indented heading, but one that stands deeper continues it.
+let s:head_lead = '^\%([ \t]\+[#=]\@=\%(\%(\%^\|^[ \t]*\%({[^}]*}\s*\|%%.*\|:\{3,}.*\|`\{3,}\s*\|\*\{3,}\s*\||.*|\s*\%(%%.*\)\=\)\=\n\)[ \t]*\)\@<=\)\='
+" A pattern looks back one line only, so a heading leads to the one below it.
+" The closing line of a metadata block leads to one as well.
+let s:head_above = '^---[ \t]*\n[ \t]*\|' . join(map(range(1, 8), '"^ \\{" . v:val . "}[#=]\\{1,6} .*\\n \\{1," . v:val . "}"'), '\|')
+for s:n in range(1, 6)
+  let s:head = '\%(#\{' . s:n . '}\|=\{' . s:n . '}\) \+\S\@=.*$/'
+        \ . ' contains=@carveInline,carveLineVerbatim,carveTrailingComment,@Spell'
+        \ . ' nextgroup=carveHeading1,carveHeading2,carveHeading3,carveHeading4,carveHeading5,carveHeading6 skipnl'
+  execute 'syntax match carveHeading' . s:n . ' /' . s:head_lead . s:head
+  execute 'syntax match carveHeading' . s:n . ' contained /^ \+\%(' . s:head_above . '\)\@<=' . s:head
+endfor
+unlet s:head_lead s:head_above s:head s:n
 
 " ---------------------------------------------------------------------------
 " Block attributes: {#id .class key=value} on their own line.
@@ -226,7 +229,7 @@ execute 'syntax region carveLiteralInline matchgroup=carveLiteralDelim'
 let s:title = '"\%([^"\\]\|\\.\)*"'
 let s:label = '\[[^]]*\]'
 let s:tail = '\%( \+' . s:title . '\)\=\%( \+' . s:label . '\)\= *'
-let s:code_head = '^\s*' . s:fence_lead . '`\{3,}\%([^`]*`\)\@! \=\%([#+./[:alnum:]_-]\+' . s:tail
+let s:code_head = '^\s*' . s:fence_lead . '*`\{3,}\%([^`]*`\)\@! \=\%([#+./[:alnum:]_-]\+' . s:tail
       \ . '\|' . s:title . '\%( \+' . s:label . '\)\= *\|' . s:label . ' *\)\='
 let s:div_head = '^\%([ \t]*> \)*[ \t]*:\{3,}\%( *[[:alnum:]_-]\+' . s:tail
       \ . '\| \+' . s:title . '\%( \+' . s:label . '\)\= *\| \+' . s:label . ' *\| \+\)'
@@ -272,7 +275,7 @@ syntax match carveFencedQuote    /^\s*:\{3,} \+>\s*$/
 " C2-B-109/125: the innermost matching div consumes the closer. Let
 " contained fences finish first, even when their payload looks like a
 " closer. TOP excludes the named groups, so nested figures are plain divs.
-let s:div_body = ' contains=TOP,carveFigureGroup,carveParagraph,carveSnippetDef,@carveListItems'
+let s:div_body = ' contains=TOP,carveFigureGroup,carveFrontmatter,carveParagraph,carveSnippetDef,@carveListItems'
 let s:div_end = ' end=/^\s*\z1:*\s*$/'
 execute 'syntax region carveNestedDiv contained transparent matchgroup=carveDivFence'
       \ . ' start=/^\s*\z(:\{3,}\)\ze\%([A-Za-z0-9_ -]\|\s*$\)/' . s:div_end . s:div_body
@@ -366,31 +369,77 @@ let s:opaque = '\%(!\=' . s:link_label . '(' . s:link_dest . s:link_title . ')'
 " Emphasis. Carve: /italic/ *bold* _underline_ ~strike~ =highlight=
 " (bare ^..^ / ,..., are NOT sup/sub -- only braced {^..^} / {,..,} are).
 "
-" Flanking: an opener follows neither a word character nor its own delimiter
+" Flanking: an opener follows neither a letter, a digit nor its own delimiter
 " and precedes a non-space that is not the delimiter again; a closer follows a
 " non-space and precedes no letter or digit. So `snake_case_name`, `a/b/c`,
-" `2*3*4`, `key=value=x`, `==x==` and the slashes of a URL stay literal.
+" `2*3*4`, `key=value=x`, `==x==` and the slashes of a URL stay literal. A run
+" that holds its own delimiter between two letters or digits is text as well,
+" as in `/usr/bin/` (C2-I-053).
 " `=` also never opens before `>`, the tail of the `=>` and `==>` arrows.
 "
 " A run may cross ONE line break: the start looks ahead for a closer on its
 " own line or the next, so an opener with no closer opens nothing.
-let s:wordch = '[[:alnum:]\u00aa\u00b5\u00ba\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u02ff\u0370-\u03ff\u0400-\u052f\u0590-\u06ff\u0900-\u0dff\u0e00-\u0eff\u1100-\u11ff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]'
+" In front of an opener only letters and digits count, behind a closer combining
+" marks as well.
+let s:wordch = '[[:alnum:]'
+      \ . '\u00aa\u00b5\u00ba\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u02c1\u02c6-\u02d1\u02e0-\u02e4\u02ec\u02ee'
+      \ . '\u0370-\u0374\u0376-\u037d\u037f\u0386\u0388-\u03f5\u03f7-\u03ff\u0400-\u0481\u048a-\u052f'
+      \ . '\u05d0-\u05f2\u0620-\u064a\u0660-\u0669\u066e\u066f\u0671-\u06d3\u06d5\u06e5\u06e6\u06ee-\u06fc'
+      \ . '\u06ff\u0904-\u0939\u093d\u0950\u0958-\u0961\u0966-\u096f\u0971-\u0980\u0985-\u09b9\u09bd\u09ce'
+      \ . '\u09dc-\u09e1\u09e6-\u09f1\u09f4-\u09f9\u09fc\u0a05-\u0a39\u0a59-\u0a6f\u0a72-\u0a74\u0a85-\u0ab9'
+      \ . '\u0abd\u0ad0-\u0ae1\u0ae6-\u0aef\u0af9\u0b05-\u0b39\u0b3d\u0b5c-\u0b61\u0b66-\u0b6f\u0b71-\u0b77'
+      \ . '\u0b83-\u0bb9\u0bd0\u0be6-\u0bf2\u0c05-\u0c39\u0c3d\u0c58-\u0c61\u0c66-\u0c6f\u0c78-\u0c7e\u0c80'
+      \ . '\u0c85-\u0cb9\u0cbd\u0cdc-\u0ce1\u0ce6-\u0cf2\u0d04-\u0d3a\u0d3d\u0d4e\u0d54-\u0d56\u0d58-\u0d61'
+      \ . '\u0d66-\u0d78\u0d7a-\u0d7f\u0d85-\u0dc6\u0de6-\u0def\u0e01-\u0e30\u0e32\u0e33\u0e40-\u0e46'
+      \ . '\u0e50-\u0e59\u0e81-\u0eb0\u0eb2\u0eb3\u0ebd-\u0ec6\u0ed0-\u0edf\u1100-\u11ff\u1e00-\u1eff'
+      \ . '\u3041-\u3096\u309d-\u309f\u30a1-\u30fa\u30fc-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7a3'
+      \ . ']'
+" Escapes, code spans, bracket constructs and braced blocks: a delimiter inside
+" one neither closes a run nor counts as one between two letters.
+let s:word_after = '[[:alnum:]'
+      \ . '\u00aa\u00b5\u00ba\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u02c1\u02c6-\u02d1\u02e0-\u02e4\u02ec\u02ee'
+      \ . '\u0370-\u0374\u0376-\u037d\u037f\u0386\u0388-\u03f5\u03f7-\u03ff\u0400-\u0481\u0483-\u052f'
+      \ . '\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7-\u05f2\u0610-\u061a\u0620-\u0669\u066e-\u06d3'
+      \ . '\u06d5-\u06dc\u06df-\u06e8\u06ea-\u06fc\u06ff\u0900-\u0963\u0966-\u096f\u0971-\u09f1\u09f4-\u09f9'
+      \ . '\u09fc\u09fe-\u0a75\u0a81-\u0aef\u0af9-\u0b6f\u0b71-\u0bf2\u0c00-\u0c6f\u0c78-\u0c7e\u0c80-\u0c83'
+      \ . '\u0c85-\u0d4e\u0d54-\u0d78\u0d7a-\u0df3\u0e01-\u0e3a\u0e40-\u0e4e\u0e50-\u0e59\u0e81-\u0edf'
+      \ . '\u1100-\u11ff\u1e00-\u1eff\u3041-\u309a\u309d-\u309f\u30a1-\u30fa\u30fc-\u30ff\u3400-\u4dbf'
+      \ . '\u4e00-\u9fff\uac00-\ud7a3'
+      \ . ']'
+let s:held = '[!<\[\\\x60{]\@=\%(\\[^[:alnum:][:space:]]'
+for s:n in [1, 2, 3]
+  " A code span closes at a run of the same length.
+  let s:tick = '\%x60\@1<!\%x60\{' . s:n . '}\%x60\@!'
+  let s:code = '\%([^\x60\n]\|\%x60\@1<!\%(\%x60\{' . (s:n + 1) . ',}'
+        \ . (s:n > 1 ? '\|\%x60\{1,' . (s:n - 1) . '}' : '') . '\)\%x60\@!\)*'
+  let s:held .= '\|' . s:tick . s:code . s:tick
+  if s:n == 1
+    " One of a single backtick may cross the line break. It stands outside of
+    " `\@>`, which matches no line break in the NFA engine.
+    let s:held_break = s:tick . s:code . '\n' . s:code . s:tick
+  endif
+endfor
+let s:held .= '\|!\=' . s:link_label . '\%((' . s:link_dest . s:link_title . ')\|\[[^][\n]*\]\|{\@=\)'
+      \ . '\|\[\^[^]\n]\+\]\|[\^[:alnum:]]\@1<=\[[^][\n]*\]\|{[^{} \n][^{}\n]*}'
+      \ . '\|' . s:url_autolink . '\|' . s:email_autolink . '\)'
+unlet s:n s:tick s:code
 function! s:emphasis(group, delim, extra_open, contains) abort
   let l:d = a:delim
   " `\%#=2` keeps these on the NFA engine: the backtracking fallback Vim uses on a
   " long line rejects the wide ranges in s:wordch (E945).
   " The first lookahead rejects unclosed openers. Its ASCII guard is a subset
-  " of s:wordch, so the second lookahead still decides Unicode boundaries.
+  " of s:word_after, so the second lookahead still decides Unicode boundaries.
   " Scan plain text in runs and test links only at their sigils. Keep each
   " atom committed so a delimiter in a destination cannot be retried as text.
-  let l:plain = '[^!<\[\n' . substitute(l:d, '\\', '', 'g') . ']\+'
-  let l:atom = '\%(' . l:plain . '\|' . s:opaque . '\|[!<\[]\|' . l:d . '\)\@>'
-  let l:open = '\%#=2\%(\w\|' . l:d . '\)\@1<!' . l:d . '\%(\s\|' . l:d . a:extra_open . '\)\@!'
-        \ . '\%(\%([^\n]*\n\)\=[^\n]\{-}\S' . l:d . '[A-Za-z0-9]\@!\)\@='
-        \ . '\%(\%([^\n]*\n\)\=\%(' . l:atom . '\)\{-}\S\@1<=' . l:d . s:wordch . '\@!\)\@='
-  let l:close = '\%#=2\S\@1<=' . l:d . s:wordch . '\@!'
-  execute 'syntax region ' . a:group . ' matchgroup=carveDelim start=`' . l:open . '` end=`' . l:close . '`'
-        \ . ' skip=`' . s:opaque . '` keepend contains=' . a:contains . ' concealends'
+  let l:end = '\S\@1<=' . l:d . s:word_after . '\@!'
+  let l:plain = '[^!<\[\\\x60{\n' . substitute(l:d, '\\', '', 'g') . ']\+'
+  let l:atom = '\%(' . l:plain . '\|' . s:held . '\|[!<\[\\\x60{]'
+        \ . '\|' . l:d . '\@=' . s:wordch . '\@1<!' . l:d . '\)\@>'
+  let l:open = '\%#=2' . l:d . '\@=\%(' . s:wordch . '\|' . l:d . '\)\@1<!' . l:d . '\%(\s\|' . l:d . a:extra_open . '\)\@!'
+        \ . '\%(\%([^\n]*\n\)\=[^\n]\{-}\%([^\\[:space:]]\|\\\\\)' . l:d . '[A-Za-z0-9]\@!\)\@='
+        \ . '\%(\%(' . l:atom . '\)\{-}\%(\%(\n\|' . s:held_break . '\)\%(' . l:atom . '\)\{-}\)\{-,1}' . l:end . '\)\@='
+  execute 'syntax region ' . a:group . ' matchgroup=carveDelim start=`' . l:open . '` end=`\%#=2' . l:end . '`'
+        \ . ' skip=`' . s:held . '` keepend contains=' . a:contains . ' concealends'
 endfunction
 call s:emphasis('carveItalic', '/', '', 'carveEscape')
 call s:emphasis('carveBold', '\*', '', 'carveEscape,carveItalic')
@@ -893,6 +942,13 @@ highlight default link carveLineVerbatim String
 " closer the frontmatter runs to the end of the buffer (carve#5016).
 syntax region carveFrontmatter matchgroup=carveFrontmatterFence
       \ start=/\%^---\%( \=[[:alnum:]]\+\)\=[ \t]*$/ end=/^---[ \t]*$/ keepend contains=@NoSpell
+      \ nextgroup=carveHeading1,carveHeading2,carveHeading3,carveHeading4,carveHeading5,carveHeading6 skipnl
+
+" A metadata block further down needs a format name, column 0, and a blank or an
+" attribute line above it.
+syntax region carveFrontmatter matchgroup=carveFrontmatterFence
+      \ start=/\%(^[ \t]*\%({[^}]*}[ \t]*\)\=\n\)\@<=--- \=[[:alnum:]]\+[ \t]*$/ end=/^---[ \t]*$/ keepend contains=@NoSpell
+      \ nextgroup=carveHeading1,carveHeading2,carveHeading3,carveHeading4,carveHeading5,carveHeading6 skipnl
 
 let b:current_syntax = 'carve'
 

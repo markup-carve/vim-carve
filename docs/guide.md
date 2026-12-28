@@ -49,7 +49,8 @@ from 0.1.
   non-ASCII character are not recognized, so a delimiter inside one can still
   close the run.
 - A bare delimiter needs a word boundary outside it, so `snake_case_name`,
-  `a/b/c` and `2*3*4` stay literal. A run, and a single-backtick code span,
+  `a/b/c` and `2*3*4` stay literal. A run with its own delimiter between two
+  letters or digits is text too, as in `/usr/bin/`. A run, and a single-backtick code span,
   may cross one line break.
 - Block context follows the engine where a line-based highlighter can see it:
   only a code fence, a `:::` fence, a `%%%` comment fence, a table row and a
@@ -58,13 +59,23 @@ from 0.1.
   caption is colored only directly below a block that takes one (table, code
   block, quote, image or display math line, figure group), and headings, list
   markers, definitions, tables, container fences and fenced code are
-  recognized inside `> ` quotes. Frontmatter without a closing `---` runs to
-  the end of the file. Not covered: a caption below a `::: >` fenced quote, a
+  recognized inside `> ` quotes. An indented heading is colored below a blank
+  line, an attribute or comment line, the end of a block, or another indented
+  heading that does not stand further left. Frontmatter
+  without a closing `---` runs to the end of the file, and so does a block with
+  a format name (`--- yaml`) further down, which needs a blank or an attribute
+  line above it. Not covered: such a line inside a `:::` container (it is text
+  there but colored), a caption below a `::: >` fenced quote, a
   list after an indented paragraph line, a heading or quote directly under the
   text of a list item (it is colored), and an inline attribute block at the
   start of a lazy line (it is colored too).
 - After a jump the highlighting is worked out from 500 lines above the screen.
-  In a code block or comment longer than that, run `:syntax sync fromstart`.
+  Inside a longer code block, the fences further down show that the text is code.
+  It then has the plain code color, without the colors of its language, and a
+  caption directly below it stays uncolored. Three cases are not recognized: a
+  long comment block, a code block that goes on for more than 200,000 characters,
+  and the last code block of a file if a blank line stands in front of its closing
+  fence. Run `:syntax sync fromstart` for exact colors.
 - `commentstring=%% %s` and a minimal list/quote indent for new lines. `=` leaves
   existing lines as they are, because indentation is structure in Carve.
 - Optional concealing (`let g:carve_conceal = 1`) and section folding
@@ -323,11 +334,12 @@ Two deliberate deltas in `injections.scm`, both backed by `plugin/carve.lua`:
 Both are recorded in `tools/query-deltas/injections.scm.diff`, and the drift
 check requires the file to differ from upstream by exactly that.
 
-One delta in `highlights.scm`, recorded in `tools/query-deltas/highlights.scm.diff`:
+Two deltas in `highlights.scm`, recorded in `tools/query-deltas/highlights.scm.diff`:
 every literal `=` in a `#match?` pattern is spelled `[=]`. Neovim compiles
 `#match?` as a very-magic Vim regex, where a bare `=` is a quantifier, so the
 upstream heading-level patterns fail with `E866: (NFA regexp) Misplaced =` and
 `^=` marks every table cell as a header.
+The heading-level patterns also take the spaces in front of an indented marker.
 
 `install_revision` (below) is pinned to the tree-sitter-carve release tag
 these were copied from, so `:TSInstall carve` compiles a grammar that matches

@@ -173,7 +173,6 @@ for [s:tag, s:items] in [['csv', 'carveCsvField,carveCsvSeparator,carveCsvString
         \ . ' start=/^/ end=/\%$/ contained transparent contains=' . s:items . ',@NoSpell'
 endfor
 unlet! s:tag s:items s:run s:more
-syntax sync minlines=500
 
 " The info string after the opening delimiter. Defined after the included
 " languages so it wins the tie at the start of the opener's info string.
@@ -182,7 +181,7 @@ syntax sync minlines=500
 " a quoted string in the code as a fence title. Its pattern is anchored behind
 " a delimiter run, so it stays put even where something reaches it anyway.
 " Reject payload positions in constant time before checking the full opener.
-execute 'syntax match carveCodeInfo /`\@1<=\%(^\s*' . b:carve_fence_lead . '`\{3,}\)\@<=[^`].*$/ contained'
+execute 'syntax match carveCodeInfo /`\@1<=\%(^\s*' . b:carve_fence_lead . '*`\{3,}\)\@<=[^`].*$/ contained'
       \ . ' contains=carveCodeLang,carveRawFormat,carveCodeTitle,carveCodeLabel,carveOpenerAttr'
 syntax match carveCodeLang   /[[:alnum:]_+\/-]\+/ contained
 syntax match carveRawFormat  /=\zs[[:alnum:]_+\/-]\+/ contained
@@ -205,15 +204,25 @@ syntax region carveMathBlock
       \ end=/^\s*\z1`*\s*$/ keepend contains=carveCodeInfo,carveCodeBody
       \ nextgroup=carveCaption skipnl
 
-" The same fences directly behind a list marker (C2-B-057). An unclosed one ends
-" with its item, at a line that is not indented past the marker. Behind several
-" markers the column of the last one is out of reach for a pattern.
+" The same fences directly behind list markers (C2-B-057). An unclosed one ends
+" with its item, at a line that is not indented past the last marker. When the
+" markers in front of that one take N columns, from 2 to 8, group N holds their
+" first character. In front of a space, all groups in a row match when they are
+" empty and `\z2\@!` when group 2 is not. Wider ones end with the outer item.
 " The backtracking engine tests the backtick first. The other one looks back from
 " every character, which takes a second on a line of 5,000.
+let s:outer = ''
+let s:indent = '\s\@=\z2\z3\z4\z5\z6\z7\z8'
+for s:n in range(2, 8)
+  let s:outer .= '\z(\S\).\{' . (s:n - 2) . '} \|'
+  let s:indent .= '\|\z' . s:n . '\@! \{' . (s:n + 1) . '}'
+endfor
+let s:fence_start = '\%#=1\%( \@1<=`\)\@=\%(^\z(\s*\)\%(' . b:carve_fence_lead . '\+`\{3,}[^`]*$\)\@='
+      \ . '\%(' . s:outer . b:carve_fence_lead . '*\)' . b:carve_fence_lead . '\)\@<=\z(`\{3,}\)'
 function! s:ListFence(group, tail, body, more) abort
   execute 'syntax region ' . a:group . ' matchgroup=carveCodeFence'
-        \ . ' start=/\%#=1\%( \@1<=`\)\@=\%(^\z(\s*\)' . b:carve_fence_lead . '\)\@<=\z(`\{3,}\)' . a:tail . '/'
-        \ . ' end=/^\s*\z2`*\s*$/ end=/^\ze\%(\z1\s\)\@!\s*\S/'
+        \ . ' start=/' . s:fence_start . a:tail . '/'
+        \ . ' end=/^\s*\z9`*\s*$/ end=/^\ze\%(\z1\%(' . s:indent . '\)\)\@!\s*\S/'
         \ . ' keepend contains=carveCodeInfo,' . a:body . a:more
 endfunction
 let s:caption = ' nextgroup=carveListCaption skipnl'
@@ -225,7 +234,7 @@ for [s:pat, s:lang] in s:list_tags
 endfor
 call s:ListFence('carveRawBlock', '\ze\s*=[[:alnum:]_+\/-]\+\s*$', 'carveCodeBody', '')
 call s:ListFence('carveMathBlock', '\zemath\s*$', 'carveCodeBody', s:caption)
-unlet! s:plain s:caption s:pat s:lang s:list_tags
+unlet! s:plain s:caption s:pat s:lang s:list_tags s:outer s:indent s:fence_start s:n
 
 " A fence inside a quote. Its body stays code, and it closes on a fence line
 " at the same quote depth, or where that quote ends.
@@ -238,3 +247,29 @@ for [s:run, s:more] in [['`\{3,}', '`*']]
 endfor
 unlet! s:run s:more
 syntax match carveQuotePrefix /^[ \t]*>\%( [ \t]*>\)*\%( \|$\)/ contained
+
+" A jump starts 750 lines above the screen, where a closer looks like an opener.
+" The fences below that line tell whether it is in a code block: an odd number
+" of bare ones in front of a sure opener (an info string, a list marker, a longer
+" fence) or of the end of the file. There the first one must follow a text line:
+" one below a blank line may be an opener that has no closer yet. Fences of four
+" or more backticks count by themselves, as their payload may hold three. The
+" search for the next fence ends after 200,000 characters to keep a jump fast.
+" The included languages bring sync rules of their own.
+syntax sync clear
+syntax sync minlines=500
+" A lone `+` reads the line below it, so an edit there redraws it too.
+syntax sync linebreaks=1
+syntax sync match carveSync groupthere NONE /^/
+for [s:run, s:more] in [['```', ''], ['````', '`*']]
+  let s:fence = '\%(\_.\{-,200000}' . s:run . '\%(^\s*' . b:carve_fence_lead . '*' . s:run . '\)\@99<=\%(`*[^`]*\_$\)\@=\)\@>'
+  let s:is_bare = s:more . '\%(^\s*`\+\)\@99<=\s*\_$'
+  let s:bare = s:fence . s:is_bare
+  let s:pairs = '\%(' . s:bare . s:bare . '\)\{,99}'
+  execute 'syntax region carveCodeBlock contained matchgroup=carveCodeFence start=/\%$x/'
+        \ . ' end=/^\s*' . s:run . '`*\s*$/ contains=@NoSpell'
+  execute 'syntax sync match carveSync groupthere carveCodeBlock /\%#=1^\%(.*\n' . s:bare . '\%('
+        \ . s:pairs . s:fence . '\%(' . s:is_bare . '\)\@!'
+        \ . '\|\%(\S\s*\n\s*`\+\s*\)\@99<=' . s:pairs . '\%(' . s:fence . '\)\@!\)\)\@=/'
+endfor
+unlet s:run s:more s:fence s:is_bare s:bare s:pairs
