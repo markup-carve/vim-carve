@@ -379,7 +379,8 @@ let s:opaque = '\%(!\=' . s:link_label . '(' . s:link_dest . s:link_title . ')'
 "
 " A run may cross ONE line break: the start looks ahead for a closer on its
 " own line or the next, so an opener with no closer opens nothing.
-" Letters and digits only: a combining mark or punctuation is no word character.
+" In front of an opener only letters and digits count, behind a closer combining
+" marks as well.
 let s:wordch = '[[:alnum:]'
       \ . '\u00aa\u00b5\u00ba\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u02c1\u02c6-\u02d1\u02e0-\u02e4\u02ec\u02ee'
       \ . '\u0370-\u0374\u0376-\u037d\u037f\u0386\u0388-\u03f5\u03f7-\u03ff\u0400-\u0481\u048a-\u052f'
@@ -395,6 +396,16 @@ let s:wordch = '[[:alnum:]'
       \ . ']'
 " Escapes, code spans, bracket constructs and braced blocks: a delimiter inside
 " one neither closes a run nor counts as one between two letters.
+let s:word_after = '[[:alnum:]'
+      \ . '\u00aa\u00b5\u00ba\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u02c1\u02c6-\u02d1\u02e0-\u02e4\u02ec\u02ee'
+      \ . '\u0370-\u0374\u0376-\u037d\u037f\u0386\u0388-\u03f5\u03f7-\u03ff\u0400-\u0481\u0483-\u052f'
+      \ . '\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7-\u05f2\u0610-\u061a\u0620-\u0669\u066e-\u06d3'
+      \ . '\u06d5-\u06dc\u06df-\u06e8\u06ea-\u06fc\u06ff\u0900-\u0963\u0966-\u096f\u0971-\u09f1\u09f4-\u09f9'
+      \ . '\u09fc\u09fe-\u0a75\u0a81-\u0aef\u0af9-\u0b6f\u0b71-\u0bf2\u0c00-\u0c6f\u0c78-\u0c7e\u0c80-\u0c83'
+      \ . '\u0c85-\u0d4e\u0d54-\u0d78\u0d7a-\u0df3\u0e01-\u0e3a\u0e40-\u0e4e\u0e50-\u0e59\u0e81-\u0edf'
+      \ . '\u1100-\u11ff\u1e00-\u1eff\u3041-\u309a\u309d-\u309f\u30a1-\u30fa\u30fc-\u30ff\u3400-\u4dbf'
+      \ . '\u4e00-\u9fff\uac00-\ud7a3'
+      \ . ']'
 let s:held = '[!<\[\\\x60{]\@=\%(\\[^[:alnum:][:space:]]'
 for s:n in [1, 2, 3]
   " A code span closes at a run of the same length.
@@ -417,10 +428,10 @@ function! s:emphasis(group, delim, extra_open, contains) abort
   " `\%#=2` keeps these on the NFA engine: the backtracking fallback Vim uses on a
   " long line rejects the wide ranges in s:wordch (E945).
   " The first lookahead rejects unclosed openers. Its ASCII guard is a subset
-  " of s:wordch, so the second lookahead still decides Unicode boundaries.
+  " of s:word_after, so the second lookahead still decides Unicode boundaries.
   " Scan plain text in runs and test links only at their sigils. Keep each
   " atom committed so a delimiter in a destination cannot be retried as text.
-  let l:end = '\S\@1<=' . l:d . s:wordch . '\@!'
+  let l:end = '\S\@1<=' . l:d . s:word_after . '\@!'
   let l:plain = '[^!<\[\\\x60{\n' . substitute(l:d, '\\', '', 'g') . ']\+'
   let l:atom = '\%(' . l:plain . '\|' . s:held . '\|[!<\[\\\x60{]'
         \ . '\|' . l:d . '\@=' . s:wordch . '\@1<!' . l:d . '\)\@>'
