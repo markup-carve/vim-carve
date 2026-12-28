@@ -60,7 +60,8 @@ from 0.1.
   block, quote, image or display math line, figure group), and headings, list
   markers, definitions, tables, container fences and fenced code are
   recognized inside `> ` quotes. An indented heading is colored below a blank
-  line, an attribute or comment line, or the end of a block. Frontmatter
+  line, an attribute or comment line, the end of a block, or another indented
+  heading that does not stand further left. Frontmatter
   without a closing `---` runs to the end of the file, and so does a block with
   a format name (`--- yaml`) further down, which needs a blank or an attribute
   line above it. Not covered: such a line inside a `:::` container (it is text

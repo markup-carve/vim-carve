@@ -217,7 +217,7 @@ for s:n in range(2, 8)
   let s:outer .= '\z(\S\).\{' . (s:n - 2) . '} \|'
   let s:indent .= '\|\z' . s:n . '\@! \{' . (s:n + 1) . '}'
 endfor
-let s:fence_start = '\%#=1\%( \@1<=`\)\@=\%(^\z(\s*\)\%(' . b:carve_fence_lead . '\+`\)\@='
+let s:fence_start = '\%#=1\%( \@1<=`\)\@=\%(^\z(\s*\)\%(' . b:carve_fence_lead . '\+`\{3,}[^`]*$\)\@='
       \ . '\%(' . s:outer . b:carve_fence_lead . '*\)' . b:carve_fence_lead . '\)\@<=\z(`\{3,}\)'
 function! s:ListFence(group, tail, body, more) abort
   execute 'syntax region ' . a:group . ' matchgroup=carveCodeFence'

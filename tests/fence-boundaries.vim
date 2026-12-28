@@ -184,6 +184,7 @@ call s:check(['- - ```', '   x', '  - b', '', '= Real'], {2: 'carveCodeBlock', 3
 call s:check(['  - 10. ```', '     x', '    - b'], {2: 'carveCodeBlock', 3: 'carveListBullet'})
 call s:check(['- - ```', '- b', '', '= Real'], {2: 'carveListBullet', 4: 'carveHeading1'})
 call s:check(['- - a ``` b', '', '= Real'], {3: 'carveHeading1'})
+call s:column(['- `code` - ```js', '  *inside*'], 2, 'inside', 'carveBold')
 call s:column(['- - ```js "Title"', '    x'], 1, 'Title', 'carveCodeTitle')
 call s:column(['- - ```js {.a}', '    x'], 1, 'a}', 'carveAttrClass')
 call s:check(['- ```js', '  /*', '  ```', '# H'], {3: 'carveCodeFence', 4: 'carveHeading1'})
@@ -249,7 +250,9 @@ for [text, want] in [['é/x/', ''], ['漢*字*', ''], ['ế/x/', ''], ['/x/ế',
       \ ['*a\* b*', '{a\* b}'], ['/a\/b c/ d', '{a\/b c} d'], ['*a\\* b*', '{a\\} b*'],
       \ ['/a `x/y` b/', '{a `x/y` b}'], ['/a [x/y][r] b/', '{a [x/y][r] b}'], ['/a [x/y]{.c} b/', '{a [x/y]{.c} b}'],
       \ ['/a :kbd[x/y] b/', '{a :kbd[x/y] b}'], ['/a [^x/y] b/', '{a [^x/y] b}'], ['/a {k=x/y} b/', '{a {k=x/y} b}'],
-      \ ['/a {=x/y=} b/', '{a {=x/y=} b}'], ['/a [x/y] b/', '']]
+      \ ['/a {=x/y=} b/', '{a {=x/y=} b}'], ['/a [x/y] b/', ''], ['/a [see][a/b] b/', '{a [see][a/b] b}'],
+      \ ['/a ```x `` p/q``` b/', '{a ```x `` p/q``` b}'], ['/a ``x ` p/q`` b/', '{a ``x ` p/q`` b}'],
+      \ ['،/x/', '،{x}'], ['ی،*b*', 'ی،{b}'], ['की/x/', 'की{x}'], ['ی/x/', '']]
   for text in [text, '| ' . text . ' |']
     silent %delete _
     call setline(1, text)
@@ -269,11 +272,16 @@ endfor
 " A delimiter between two letters rules out a run over the line break too.
 call s:check(['/usr/bin', '/x/'], {1: '', 2: 'carveDelim'})
 call s:check(['*a b', 'c\* d* e'], {1: 'carveDelim', 2: 'carveBold'})
+" A code span over the line break holds one as well.
+call s:check(['/a `x/y', 'z` b/'], {1: 'carveDelim'})
 
 " An indented heading, unless it is a lazy line of the text above it.
 call s:check(['  # H', '', "\t## H", '', '   === H'], {1: 'carveHeading1', 3: 'carveHeading2', 5: 'carveHeading3'})
 call s:check(['{.c}', '  # H', '%% c', ' # H', '```', 'x', '```', '  # H'], {2: 'carveHeading1', 4: 'carveHeading1', 8: 'carveHeading1'})
 call s:check(['::: note', '  # H', ':::', '  # H'], {2: 'carveHeading1', 4: 'carveHeading1'})
+call s:check(['  # A', '  ## B', ' # C', '', '| a | b | %% c', '  # D', '', '  # A', '   # b'],
+      \ {1: 'carveHeading1', 2: 'carveHeading2', 3: 'carveHeading1', 6: 'carveHeading1', 8: 'carveHeading1', 9: ''})
+call s:check(['---', 'a: b', '---', '  # A', '  # B'], {3: 'carveFrontmatterFence', 4: 'carveHeading1', 5: 'carveHeading1'})
 call s:check(['a', '  # b', '', '# A', '  # b', '', '  a', '  # b', '', '> q', '  # b'], {2: '', 5: '', 8: '', 11: ''})
 
 " A metadata block with a format name below the start of the file.

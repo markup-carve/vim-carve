@@ -100,13 +100,20 @@ endfunction
 " Headings: = .. ====== or # .. ###### (C2-B-151, C2-B-152)
 " ---------------------------------------------------------------------------
 " An indented heading directly under text is part of that text, so it needs a
-" blank line, an attribute or comment line, or the end of a block above it.
-let s:head_lead = '^\%([ \t]\+[#=]\@=\%(\%(\%^\|^[ \t]*\%({[^}]*}\s*\|%%.*\|:\{3,}.*\|`\{3,}\s*\|\*\{3,}\s*\||.*|\s*\)\=\n\)[ \t]*\)\@<=\)\='
+" blank line, an attribute or comment line, or the end of a block above it. It
+" may follow another indented heading, but one that stands deeper continues it.
+let s:head_lead = '^\%([ \t]\+[#=]\@=\%(\%(\%^\|^[ \t]*\%({[^}]*}\s*\|%%.*\|:\{3,}.*\|`\{3,}\s*\|\*\{3,}\s*\||.*|\s*\%(%%.*\)\=\)\=\n\)[ \t]*\)\@<=\)\='
+" A pattern looks back one line only, so a heading leads to the one below it.
+" The closing line of a metadata block leads to one as well.
+let s:head_above = '^---[ \t]*\n[ \t]*\|' . join(map(range(1, 8), '"^ \\{" . v:val . "}[#=]\\{1,6} .*\\n \\{1," . v:val . "}"'), '\|')
 for s:n in range(1, 6)
-  execute 'syntax match carveHeading' . s:n . ' /' . s:head_lead . '\%(#\{' . s:n . '}\|=\{' . s:n . '}\) \+\S\@=.*$/'
+  let s:head = '\%(#\{' . s:n . '}\|=\{' . s:n . '}\) \+\S\@=.*$/'
         \ . ' contains=@carveInline,carveLineVerbatim,carveTrailingComment,@Spell'
+        \ . ' nextgroup=carveHeading1,carveHeading2,carveHeading3,carveHeading4,carveHeading5,carveHeading6 skipnl'
+  execute 'syntax match carveHeading' . s:n . ' /' . s:head_lead . s:head
+  execute 'syntax match carveHeading' . s:n . ' contained /^ \+\%(' . s:head_above . '\)\@<=' . s:head
 endfor
-unlet s:head_lead
+unlet s:head_lead s:head_above s:head s:n
 
 " ---------------------------------------------------------------------------
 " Block attributes: {#id .class key=value} on their own line.
@@ -372,13 +379,39 @@ let s:opaque = '\%(!\=' . s:link_label . '(' . s:link_dest . s:link_title . ')'
 "
 " A run may cross ONE line break: the start looks ahead for a closer on its
 " own line or the next, so an opener with no closer opens nothing.
-let s:wordch = '[[:alnum:]\u00aa\u00b5\u00ba\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u02ff\u0370-\u03ff\u0400-\u052f\u0590-\u06ff\u0900-\u0dff\u0e00-\u0eff\u1100-\u11ff\u1e00-\u1eff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]'
+" Letters and digits only: a combining mark or punctuation is no word character.
+let s:wordch = '[[:alnum:]'
+      \ . '\u00aa\u00b5\u00ba\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u02c1\u02c6-\u02d1\u02e0-\u02e4\u02ec\u02ee'
+      \ . '\u0370-\u0374\u0376-\u037d\u037f\u0386\u0388-\u03f5\u03f7-\u03ff\u0400-\u0481\u048a-\u052f'
+      \ . '\u05d0-\u05f2\u0620-\u064a\u0660-\u0669\u066e\u066f\u0671-\u06d3\u06d5\u06e5\u06e6\u06ee-\u06fc'
+      \ . '\u06ff\u0904-\u0939\u093d\u0950\u0958-\u0961\u0966-\u096f\u0971-\u0980\u0985-\u09b9\u09bd\u09ce'
+      \ . '\u09dc-\u09e1\u09e6-\u09f1\u09f4-\u09f9\u09fc\u0a05-\u0a39\u0a59-\u0a6f\u0a72-\u0a74\u0a85-\u0ab9'
+      \ . '\u0abd\u0ad0-\u0ae1\u0ae6-\u0aef\u0af9\u0b05-\u0b39\u0b3d\u0b5c-\u0b61\u0b66-\u0b6f\u0b71-\u0b77'
+      \ . '\u0b83-\u0bb9\u0bd0\u0be6-\u0bf2\u0c05-\u0c39\u0c3d\u0c58-\u0c61\u0c66-\u0c6f\u0c78-\u0c7e\u0c80'
+      \ . '\u0c85-\u0cb9\u0cbd\u0cdc-\u0ce1\u0ce6-\u0cf2\u0d04-\u0d3a\u0d3d\u0d4e\u0d54-\u0d56\u0d58-\u0d61'
+      \ . '\u0d66-\u0d78\u0d7a-\u0d7f\u0d85-\u0dc6\u0de6-\u0def\u0e01-\u0e30\u0e32\u0e33\u0e40-\u0e46'
+      \ . '\u0e50-\u0e59\u0e81-\u0eb0\u0eb2\u0eb3\u0ebd-\u0ec6\u0ed0-\u0edf\u1100-\u11ff\u1e00-\u1eff'
+      \ . '\u3041-\u3096\u309d-\u309f\u30a1-\u30fa\u30fc-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7a3'
+      \ . ']'
 " Escapes, code spans, bracket constructs and braced blocks: a delimiter inside
 " one neither closes a run nor counts as one between two letters.
-let s:held = '[!<\[\\\x60{]\@=\%(\\[^[:alnum:][:space:]]\|\%x60[^\x60\n]\+\%x60\|\%x60\{2}[^\n]\{-}\%x60\{2}'
-      \ . '\|!\=' . s:link_label . '\%((' . s:link_dest . s:link_title . ')\|[[{]\@=\)'
+let s:held = '[!<\[\\\x60{]\@=\%(\\[^[:alnum:][:space:]]'
+for s:n in [1, 2, 3]
+  " A code span closes at a run of the same length.
+  let s:tick = '\%x60\@1<!\%x60\{' . s:n . '}\%x60\@!'
+  let s:code = '\%([^\x60\n]\|\%x60\@1<!\%(\%x60\{' . (s:n + 1) . ',}'
+        \ . (s:n > 1 ? '\|\%x60\{1,' . (s:n - 1) . '}' : '') . '\)\%x60\@!\)*'
+  let s:held .= '\|' . s:tick . s:code . s:tick
+  if s:n == 1
+    " One of a single backtick may cross the line break. It stands outside of
+    " `\@>`, which matches no line break in the NFA engine.
+    let s:held_break = s:tick . s:code . '\n' . s:code . s:tick
+  endif
+endfor
+let s:held .= '\|!\=' . s:link_label . '\%((' . s:link_dest . s:link_title . ')\|\[[^][\n]*\]\|{\@=\)'
       \ . '\|\[\^[^]\n]\+\]\|[\^[:alnum:]]\@1<=\[[^][\n]*\]\|{[^{} \n][^{}\n]*}'
       \ . '\|' . s:url_autolink . '\|' . s:email_autolink . '\)'
+unlet s:n s:tick s:code
 function! s:emphasis(group, delim, extra_open, contains) abort
   let l:d = a:delim
   " `\%#=2` keeps these on the NFA engine: the backtracking fallback Vim uses on a
@@ -390,10 +423,10 @@ function! s:emphasis(group, delim, extra_open, contains) abort
   let l:end = '\S\@1<=' . l:d . s:wordch . '\@!'
   let l:plain = '[^!<\[\\\x60{\n' . substitute(l:d, '\\', '', 'g') . ']\+'
   let l:atom = '\%(' . l:plain . '\|' . s:held . '\|[!<\[\\\x60{]'
-        \ . '\|' . s:wordch . '\@1<!' . l:d . '\)\@>'
-  let l:open = '\%#=2\%(' . s:wordch . '\|' . l:d . '\)\@1<!' . l:d . '\%(\s\|' . l:d . a:extra_open . '\)\@!'
+        \ . '\|' . l:d . '\@=' . s:wordch . '\@1<!' . l:d . '\)\@>'
+  let l:open = '\%#=2' . l:d . '\@=\%(' . s:wordch . '\|' . l:d . '\)\@1<!' . l:d . '\%(\s\|' . l:d . a:extra_open . '\)\@!'
         \ . '\%(\%([^\n]*\n\)\=[^\n]\{-}\%([^\\[:space:]]\|\\\\\)' . l:d . '[A-Za-z0-9]\@!\)\@='
-        \ . '\%(\%(' . l:atom . '\)\{-}\%(\n\%(' . l:atom . '\)\{-}\)\{-,1}' . l:end . '\)\@='
+        \ . '\%(\%(' . l:atom . '\)\{-}\%(\%(\n\|' . s:held_break . '\)\%(' . l:atom . '\)\{-}\)\{-,1}' . l:end . '\)\@='
   execute 'syntax region ' . a:group . ' matchgroup=carveDelim start=`' . l:open . '` end=`\%#=2' . l:end . '`'
         \ . ' skip=`' . s:held . '` keepend contains=' . a:contains . ' concealends'
 endfunction
@@ -898,11 +931,13 @@ highlight default link carveLineVerbatim String
 " closer the frontmatter runs to the end of the buffer (carve#5016).
 syntax region carveFrontmatter matchgroup=carveFrontmatterFence
       \ start=/\%^---\%( \=[[:alnum:]]\+\)\=[ \t]*$/ end=/^---[ \t]*$/ keepend contains=@NoSpell
+      \ nextgroup=carveHeading1,carveHeading2,carveHeading3,carveHeading4,carveHeading5,carveHeading6 skipnl
 
 " A metadata block further down needs a format name, column 0, and a blank or an
 " attribute line above it.
 syntax region carveFrontmatter matchgroup=carveFrontmatterFence
       \ start=/\%(^[ \t]*\%({[^}]*}[ \t]*\)\=\n\)\@<=--- \=[[:alnum:]]\+[ \t]*$/ end=/^---[ \t]*$/ keepend contains=@NoSpell
+      \ nextgroup=carveHeading1,carveHeading2,carveHeading3,carveHeading4,carveHeading5,carveHeading6 skipnl
 
 let b:current_syntax = 'carve'
 
