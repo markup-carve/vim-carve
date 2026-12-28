@@ -110,7 +110,10 @@ for level in 1 2 3 4 5 6; do
   equals="$(printf '=%.0s' $(seq "$level"))"
   run_case "a $hashes heading is level $level" "$hashes Title"$'\n' 0 0 level "markup.heading.$level"
   run_case "an $equals heading is level $level" "$equals Title"$'\n' 0 0 level "markup.heading.$level"
+  run_case "an indented $hashes heading is level $level" "  $hashes Title"$'\n' 0 2 level "markup.heading.$level"
 done
+
+run_case 'a tab-indented heading has its level' $'\t== Title\n' 0 1 level markup.heading.2
 
 # A native header cell is `|=`; the row under it holds data cells.
 table=$'|= Name |= Qty |\n| Apples | 3 |\n'

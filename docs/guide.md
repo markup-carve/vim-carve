@@ -59,8 +59,12 @@ from 0.1.
   caption is colored only directly below a block that takes one (table, code
   block, quote, image or display math line, figure group), and headings, list
   markers, definitions, tables, container fences and fenced code are
-  recognized inside `> ` quotes. Frontmatter without a closing `---` runs to
-  the end of the file. Not covered: a caption below a `::: >` fenced quote, a
+  recognized inside `> ` quotes. An indented heading is colored below a blank
+  line, an attribute or comment line, or the end of a block. Frontmatter
+  without a closing `---` runs to the end of the file, and so does a block with
+  a format name (`--- yaml`) further down, which needs a blank or an attribute
+  line above it. Not covered: such a line inside a `:::` container (it is text
+  there but colored), a caption below a `::: >` fenced quote, a
   list after an indented paragraph line, a heading or quote directly under the
   text of a list item (it is colored), and an inline attribute block at the
   start of a lazy line (it is colored too).
@@ -329,11 +333,12 @@ Two deliberate deltas in `injections.scm`, both backed by `plugin/carve.lua`:
 Both are recorded in `tools/query-deltas/injections.scm.diff`, and the drift
 check requires the file to differ from upstream by exactly that.
 
-One delta in `highlights.scm`, recorded in `tools/query-deltas/highlights.scm.diff`:
+Two deltas in `highlights.scm`, recorded in `tools/query-deltas/highlights.scm.diff`:
 every literal `=` in a `#match?` pattern is spelled `[=]`. Neovim compiles
 `#match?` as a very-magic Vim regex, where a bare `=` is a quantifier, so the
 upstream heading-level patterns fail with `E866: (NFA regexp) Misplaced =` and
 `^=` marks every table cell as a header.
+The heading-level patterns also take the spaces in front of an indented marker.
 
 `install_revision` (below) is pinned to the tree-sitter-carve release tag
 these were copied from, so `:TSInstall carve` compiles a grammar that matches

@@ -99,12 +99,14 @@ endfunction
 " ---------------------------------------------------------------------------
 " Headings: = .. ====== or # .. ###### (C2-B-151, C2-B-152)
 " ---------------------------------------------------------------------------
-syntax match carveHeading1 /^\%(#\|=\) \+\S\@=.*$/      contains=@carveInline,carveLineVerbatim,carveTrailingComment,@Spell
-syntax match carveHeading2 /^\%(##\|==\) \+\S\@=.*$/     contains=@carveInline,carveLineVerbatim,carveTrailingComment,@Spell
-syntax match carveHeading3 /^\%(###\|===\) \+\S\@=.*$/    contains=@carveInline,carveLineVerbatim,carveTrailingComment,@Spell
-syntax match carveHeading4 /^\%(####\|====\) \+\S\@=.*$/   contains=@carveInline,carveLineVerbatim,carveTrailingComment,@Spell
-syntax match carveHeading5 /^\%(#####\|=====\) \+\S\@=.*$/  contains=@carveInline,carveLineVerbatim,carveTrailingComment,@Spell
-syntax match carveHeading6 /^\%(######\|======\) \+\S\@=.*$/ contains=@carveInline,carveLineVerbatim,carveTrailingComment,@Spell
+" An indented heading directly under text is part of that text, so it needs a
+" blank line, an attribute or comment line, or the end of a block above it.
+let s:head_lead = '^\%([ \t]\+[#=]\@=\%(\%(\%^\|^[ \t]*\%({[^}]*}\s*\|%%.*\|:\{3,}.*\|`\{3,}\s*\|\*\{3,}\s*\||.*|\s*\)\=\n\)[ \t]*\)\@<=\)\='
+for s:n in range(1, 6)
+  execute 'syntax match carveHeading' . s:n . ' /' . s:head_lead . '\%(#\{' . s:n . '}\|=\{' . s:n . '}\) \+\S\@=.*$/'
+        \ . ' contains=@carveInline,carveLineVerbatim,carveTrailingComment,@Spell'
+endfor
+unlet s:head_lead
 
 " ---------------------------------------------------------------------------
 " Block attributes: {#id .class key=value} on their own line.
@@ -266,7 +268,7 @@ syntax match carveFencedQuote    /^\s*:\{3,} \+>\s*$/
 " C2-B-109/125: the innermost matching div consumes the closer. Let
 " contained fences finish first, even when their payload looks like a
 " closer. TOP excludes the named groups, so nested figures are plain divs.
-let s:div_body = ' contains=TOP,carveFigureGroup,carveParagraph,carveSnippetDef,@carveListItems'
+let s:div_body = ' contains=TOP,carveFigureGroup,carveFrontmatter,carveParagraph,carveSnippetDef,@carveListItems'
 let s:div_end = ' end=/^\s*\z1:*\s*$/'
 execute 'syntax region carveNestedDiv contained transparent matchgroup=carveDivFence'
       \ . ' start=/^\s*\z(:\{3,}\)\ze\%([A-Za-z0-9_ -]\|\s*$\)/' . s:div_end . s:div_body
@@ -896,6 +898,11 @@ highlight default link carveLineVerbatim String
 " closer the frontmatter runs to the end of the buffer (carve#5016).
 syntax region carveFrontmatter matchgroup=carveFrontmatterFence
       \ start=/\%^---\%( \=[[:alnum:]]\+\)\=[ \t]*$/ end=/^---[ \t]*$/ keepend contains=@NoSpell
+
+" A metadata block further down needs a format name, column 0, and a blank or an
+" attribute line above it.
+syntax region carveFrontmatter matchgroup=carveFrontmatterFence
+      \ start=/\%(^[ \t]*\%({[^}]*}[ \t]*\)\=\n\)\@<=--- \=[[:alnum:]]\+[ \t]*$/ end=/^---[ \t]*$/ keepend contains=@NoSpell
 
 let b:current_syntax = 'carve'
 

@@ -270,6 +270,20 @@ endfor
 call s:check(['/usr/bin', '/x/'], {1: '', 2: 'carveDelim'})
 call s:check(['*a b', 'c\* d* e'], {1: 'carveDelim', 2: 'carveBold'})
 
+" An indented heading, unless it is a lazy line of the text above it.
+call s:check(['  # H', '', "\t## H", '', '   === H'], {1: 'carveHeading1', 3: 'carveHeading2', 5: 'carveHeading3'})
+call s:check(['{.c}', '  # H', '%% c', ' # H', '```', 'x', '```', '  # H'], {2: 'carveHeading1', 4: 'carveHeading1', 8: 'carveHeading1'})
+call s:check(['::: note', '  # H', ':::', '  # H'], {2: 'carveHeading1', 4: 'carveHeading1'})
+call s:check(['a', '  # b', '', '# A', '  # b', '', '  a', '  # b', '', '> q', '  # b'], {2: '', 5: '', 8: '', 11: ''})
+
+" A metadata block with a format name below the start of the file.
+call s:check(['p', '', '--- yaml', 'a: *b*', '', '# c', '---', '# H'],
+      \ {3: 'carveFrontmatterFence', 4: 'carveFrontmatter', 6: 'carveFrontmatter', 7: 'carveFrontmatterFence', 8: 'carveHeading1'})
+call s:check(['- a', '', '---toml', 'a', '---', '', '{.c}', '--- x', 'a'], {3: 'carveFrontmatterFence', 8: 'carveFrontmatterFence', 9: 'carveFrontmatter'})
+call s:check(['p', '--- yaml', 'a', '---', '# b', '', '---', 'a', '', '  --- yaml', '', '--- a-b'],
+      \ {2: 'carveTypography', 3: '', 7: 'carveTypography', 8: '', 10: '', 12: 'carveTypography'})
+call s:check(['::: figure', '', '--- yaml', 'a', ':::', '', '# H'], {3: 'carveTypography', 5: 'carveFigureGroupFence', 7: 'carveHeading1'})
+
 " An unmatched backtick on a long line stays within 'maxmempattern' (E363).
 let v:errmsg = ''
 let long = repeat('plain words ', 420)
