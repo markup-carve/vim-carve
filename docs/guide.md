@@ -64,7 +64,12 @@ from 0.1.
   text of a list item (it is colored), and an inline attribute block at the
   start of a lazy line (it is colored too).
 - After a jump the highlighting is worked out from 500 lines above the screen.
-  In a code block or comment longer than that, run `:syntax sync fromstart`.
+  Inside a longer code block, the fences further down show that the text is code.
+  It then has the plain code color, without the colors of its language, and a
+  caption directly below it stays uncolored. Three cases are not recognized: a
+  long comment block, a code block that goes on for more than 200,000 characters,
+  and the last code block of a file if a blank line stands in front of its closing
+  fence. Run `:syntax sync fromstart` for exact colors.
 - `commentstring=%% %s` and a minimal list/quote indent for new lines. `=` leaves
   existing lines as they are, because indentation is structure in Carve.
 - Optional concealing (`let g:carve_conceal = 1`) and section folding

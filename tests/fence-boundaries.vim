@@ -276,6 +276,37 @@ setlocal syntax=carve
 call assert_equal('carveCodeBlock', synIDattr(synID(452, 1, 1), 'name'))
 call assert_equal('carveHeading1', synIDattr(synID(455, 1, 1), 'name'))
 
+" A jump into a longer one tells code from text by the fences below.
+function! s:jump(lines, expected) abort
+  for [line, group] in items(a:expected)
+    silent %delete _
+    call setline(1, a:lines)
+    setlocal syntax=carve
+    call assert_equal(group, synIDattr(synID(str2nr(line), 1, 1), 'name'),
+          \ printf('jump to line %s of %s', line, string(filter(copy(a:lines), 'v:val !=# "text"'))))
+  endfor
+endfunction
+let text = repeat(['text'], 3000)
+for opener in ['```txt', '```js', '```', '- ```', '- - ```js']
+  call s:jump([opener] + text + ['# in', '```', '', '# H'],
+        \ {1500: 'carveCodeBlock', 3002: 'carveCodeBlock', 3003: 'carveCodeFence', 3005: 'carveHeading1'})
+endfor
+call s:jump(['```'] + text + ['# in', '', '```', '', '```js', 'x', '```'], {3002: 'carveCodeBlock'})
+call s:jump(['```'] + text + ['# in', '```', '', '```', 'x', '```', '# H', '- ```', '  x', '  ```'],
+      \ {3002: 'carveCodeBlock', 3006: 'carveCodeBlock', 3008: 'carveHeading1'})
+" A longer fence holds shorter ones.
+let inner = ['```js', 'x', '```', '# in', '```', '# in', '```']
+call s:jump(['````md'] + text + inner + ['````', '# H'], {3005: 'carveCodeBlock', 3007: 'carveCodeBlock', 3010: 'carveHeading1'})
+call s:jump(text + ['', '# H', '````', '```', 'x', '````', '# H'], {3002: 'carveHeading1', 3005: 'carveCodeBlock', 3007: 'carveHeading1'})
+" Text stays text: in front of blocks, of an opener without a closer and of a run
+" that is no fence.
+for below in [['```', 'x', '```'], ['```js', 'x', '```'], ['- ```', '  x', '  ```'], ['```'], ['```', 'x'], ['````'],
+      \ ['> ```', '> x', '> ```'], ['~~~'], ['a ```'], ['``` a ` b'], ['```', 'x', '```', '', '```js', 'x']]
+  call s:jump(text + ['', '# H', ''] + below, {3002: 'carveHeading1'})
+endfor
+" The sync rules of the included languages do not apply.
+call assert_notmatch('C-style', execute('syntax sync'))
+
 let g:carve_fenced_languages = ['xml']
 setlocal syntax=carve
 call s:check(['```xml', '<![CDATA[', 'Hello > world', ']]>', '```', '# Title'],

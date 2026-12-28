@@ -14,12 +14,6 @@ endif
 let s:save_cpo = &cpo
 set cpo&vim
 
-" A sync start inside a fence reads its closer as an opener. From the start of
-" the file would be exact, but a slow jump exceeds 'redrawtime' and turns the
-" highlighting off.
-syntax sync minlines=500
-" A lone `+` reads the line below it, so an edit there redraws it too.
-syntax sync linebreaks=1
 syntax spell toplevel
 
 " ---------------------------------------------------------------------------

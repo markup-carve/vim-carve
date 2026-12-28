@@ -173,7 +173,6 @@ for [s:tag, s:items] in [['csv', 'carveCsvField,carveCsvSeparator,carveCsvString
         \ . ' start=/^/ end=/\%$/ contained transparent contains=' . s:items . ',@NoSpell'
 endfor
 unlet! s:tag s:items s:run s:more
-syntax sync minlines=500
 
 " The info string after the opening delimiter. Defined after the included
 " languages so it wins the tie at the start of the opener's info string.
@@ -248,3 +247,29 @@ for [s:run, s:more] in [['`\{3,}', '`*']]
 endfor
 unlet! s:run s:more
 syntax match carveQuotePrefix /^[ \t]*>\%( [ \t]*>\)*\%( \|$\)/ contained
+
+" A jump starts 750 lines above the screen, where a closer looks like an opener.
+" The fences below that line tell whether it is in a code block: an odd number
+" of bare ones in front of a sure opener (an info string, a list marker, a longer
+" fence) or of the end of the file. There the first one must follow a text line:
+" one below a blank line may be an opener that has no closer yet. Fences of four
+" or more backticks count by themselves, as their payload may hold three. The
+" search for the next fence ends after 200,000 characters to keep a jump fast.
+" The included languages bring sync rules of their own.
+syntax sync clear
+syntax sync minlines=500
+" A lone `+` reads the line below it, so an edit there redraws it too.
+syntax sync linebreaks=1
+syntax sync match carveSync groupthere NONE /^/
+for [s:run, s:more] in [['```', ''], ['````', '`*']]
+  let s:fence = '\%(\_.\{-,200000}' . s:run . '\%(^\s*' . b:carve_fence_lead . '*' . s:run . '\)\@99<=\%(`*[^`]*\_$\)\@=\)\@>'
+  let s:is_bare = s:more . '\%(^\s*`\+\)\@99<=\s*\_$'
+  let s:bare = s:fence . s:is_bare
+  let s:pairs = '\%(' . s:bare . s:bare . '\)\{,99}'
+  execute 'syntax region carveCodeBlock contained matchgroup=carveCodeFence start=/\%$x/'
+        \ . ' end=/^\s*' . s:run . '`*\s*$/ contains=@NoSpell'
+  execute 'syntax sync match carveSync groupthere carveCodeBlock /\%#=1^\%(.*\n' . s:bare . '\%('
+        \ . s:pairs . s:fence . '\%(' . s:is_bare . '\)\@!'
+        \ . '\|\%(\S\s*\n\s*`\+\s*\)\@99<=' . s:pairs . '\%(' . s:fence . '\)\@!\)\)\@=/'
+endfor
+unlet s:run s:more s:fence s:is_bare s:bare s:pairs
