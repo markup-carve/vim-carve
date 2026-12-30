@@ -69,11 +69,10 @@ from 0.1.
   there but colored), a caption below a `::: >` fenced quote, a
   line block directly behind a list marker, a comment fence behind a quoted or a
   second one, a quote directly below a heading of two lines (only a table or a
-  container fence in it is colored), a term below a description of two lines,
-  a `^` span mark in a quoted table or below a row that holds a `<` mark, a
-  list after an indented paragraph line, a table with a row count such as
-  `header-rows` (its `^` marks stay plain), and an inline attribute block at the
-  start of a lazy line (it is colored too).
+  container fence in it is colored), a term below a description of two lines, a
+  list after an indented paragraph line, and an inline attribute block at the
+  start of a lazy line (it is colored too). A `^` or `<` alone in a cell always
+  has the span mark color, also where it joins no cell and is text.
 - After a jump the highlighting is worked out from 500 lines above the screen.
   Inside a longer code block, the fences further down show that the text is code.
   It then has the plain code color, without the colors of its language, and a
