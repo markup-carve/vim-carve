@@ -145,7 +145,7 @@ syntax match carveAttrLang  /\%({\|\s\)\@<=:\%([[:alnum:]]\{1,8}\%(-[[:alnum:]]\
 " verified against carve-rs, `>no space`, `>>x`, `>> x` and `>\tx` are all
 " paragraphs - nesting is written `> > x`, a space per marker, and a tab does
 " not separate (markup-carve/carve#525).
-execute 'syntax match carveBlockquote /^\%(\%(' . s:item_text . '\+\|^[ \t]\+\)' . s:text . '.*\n\)\@<![ \t]*>\( \|$\).*$/ contains=carveQuotePrefix,@carveQuoted,@carveInline,carveLineVerbatim,carveTrailingComment,@Spell'
+execute 'syntax match carveBlockquote /^\%([ \t]*>\)\@=\%(\%(' . s:item_text . '\+\|^[ \t]\+\)' . s:text . '.*\n\)\@<![ \t]*>\( \|$\).*$/ contains=carveQuotePrefix,@carveQuoted,@carveInline,carveLineVerbatim,carveTrailingComment,@Spell'
       \ . ' nextgroup=carveCaption skipnl'
 " A caption belongs to the block above it: a table, a code block, a quote, an
 " image or display math line, a figure group. It is reachable only through
@@ -158,10 +158,10 @@ syntax match carveListCaption /^[ \t]\+\^ \+\S\@=.*$/ contained contains=@carveI
 let s:quoted = '\%(^\%([ \t]*>\%( \|$\)\)\+[ \t]*\)\@<='
 let s:quoted_open = s:quoted . '\%(^[ \t]*\%(> \)\+' . s:text . '.*\n[ \t>]*\)\@<!'
 let s:quoted_block = s:quoted . '\%(^[ \t]*\%(> \)\+' . s:fence_lead . '*' . s:text . '.*\n[ \t>]*\)\@<!'
-execute 'syntax match carveQuotedHeading /' . s:quoted_block . '\%(#\{1,6}\|=\{1,6}\) \+\S.*$/ contained contains=@carveInline,carveLineVerbatim,carveTrailingComment,@Spell'
-execute 'syntax match carveQuotedListMarker /' . s:quoted_open . s:marker . '\ze \+\S/ contained nextgroup=carveQuotedTaskMark,@carveBehindMarker skipwhite'
+execute 'syntax match carveQuotedHeading /[#=]\@=' . s:quoted_block . '\%(#\{1,6}\|=\{1,6}\) \+\S.*$/ contained contains=@carveInline,carveLineVerbatim,carveTrailingComment,@Spell'
+execute 'syntax match carveQuotedListMarker /[-*.[:alnum:]]\@=' . s:quoted_open . s:marker . '\ze \+\S/ contained nextgroup=carveQuotedTaskMark,@carveBehindMarker skipwhite'
 execute 'syntax match carveQuotedTaskMark /\%(\S \|' . s:marker_two . '  \)\@60<=\[[ xX\-_\/!>?]\]\ze \+[ \t]*\S/ contained nextgroup=@carveBehindMarker skipwhite'
-execute 'syntax match carveQuotedDefTerm /' . s:quoted_block . ':: \+\S.*$/ contained contains=@carveInline,carveTrailingComment,@Spell'
+execute 'syntax match carveQuotedDefTerm /:\@=' . s:quoted_block . ':: \+\S.*$/ contained contains=@carveInline,carveTrailingComment,@Spell'
 execute 'syntax match carveQuotedTable /' . s:quoted . s:row . '/ contained contains=carveTableSep,carveTableHeader,carveTableCellAttr,carveTableText,carveTableComment,carveTableColSpan,@carveInlineRow,@Spell'
 execute 'syntax match carveQuotedDivFence /' . s:quoted . ':\{3,}.*$/ contained contains=carveAdmonition,carveDivTitle,carveDivLabel,carveOpenerAttr'
 execute 'syntax match carveQuotedRule /' . s:quoted . '\*\{3,}\s*$/ contained'
@@ -813,11 +813,11 @@ endfor
 " Indented blocks that only open inside a list item: at the top level an
 " indented `# H` is prose.
 let s:not_text = '\%(' . s:item_text . '*' . s:text . '.*\n\)\@<!'
-execute 'syntax match carveListHeading /^' . s:not_text . '[ \t]\+\%(#\{1,6}\|=\{1,6}\) \+\S.*$/ contained containedin=' . s:item_names
+execute 'syntax match carveListHeading /^\%([ \t]\+[#=]\)\@=' . s:not_text . '[ \t]\+\%(#\{1,6}\|=\{1,6}\) \+\S.*$/ contained containedin=' . s:item_names
       \ . ' contains=@carveInline,carveTrailingComment,@Spell'
-execute 'syntax match carveListDefTerm /^' . s:not_text . '[ \t]\+:: \+\S.*$/ contained containedin=' . s:item_names . ' contains=@carveInline,@Spell'
+execute 'syntax match carveListDefTerm /^\%([ \t]\+:\)\@=' . s:not_text . '[ \t]\+:: \+\S.*$/ contained containedin=' . s:item_names . ' contains=@carveInline,@Spell'
 execute 'syntax match carveListDefBody /^[ \t]\+: \+\S.*$/ contained containedin=' . s:item_names . ' contains=@carveInline,@Spell'
-execute 'syntax match carveListDefBody /^\%(' . s:item_text . '*::\= .*\n\)\@<=[ \t]\+: \+\S.*$/ contained containedin=' . s:item_names . ' contains=carveDefMarker,@carveInline,@Spell'
+execute 'syntax match carveListDefBody /^\%([ \t]\+:\)\@=\%(' . s:item_text . '*::\= .*\n\)\@<=[ \t]\+: \+\S.*$/ contained containedin=' . s:item_names . ' contains=carveDefMarker,@carveInline,@Spell'
 unlet s:not_text s:item_text s:quoted_open s:quoted_block
 
 " An image or display math line takes a caption.
@@ -869,7 +869,7 @@ execute 'source ' . fnameescape(expand('<sfile>:p:h') . '/carve-fences.vim')
 unlet b:carve_fence_lead
 " A quote marker deeper than the text above is text. Defined after the general rule.
 for s:n in range(1, 4)
-  execute 'syntax match carveQuotePrefix contained /^\%(^[ \t]*\%(> \)\{' . s:n . '}' . s:fence_lead . '*' . s:text
+  execute 'syntax match carveQuotePrefix contained /^\%(\%([ \t]*>\%( \|$\)\)\{' . (s:n + 1) . '}\)\@=\%(^[ \t]*\%(> \)\{' . s:n . '}' . s:fence_lead . '*' . s:text
         \ . '.*\n\)\@<=\%([ \t]*>\%( \|$\)\)\{' . s:n . '}/'
 endfor
 unlet s:n s:text
