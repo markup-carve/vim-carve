@@ -24,8 +24,8 @@ classify() {
   case "$1" in
     carveHeading[1-6]) echo heading ;;
     carveCaption) echo caption ;;
-    carveBlockquote) echo quote ;;
-    carveDefTerm | carveDefBody) echo deflist ;;
+    carveBlockquote | carveQuotePrefix) echo quote ;;
+    carveDefTerm | carveDefBody | carveDefMarker) echo deflist ;;
     carveList*) echo list ;;
     "") echo none ;;
     *) echo "none" ;;

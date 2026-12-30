@@ -27,11 +27,15 @@ A :smile: symbol and a [link](/url) and ^[a note].
 %%   ^ (none)
 
 > quoted
-%%^^^^^^^^ carveBlockquote
+%%^^ carveQuotePrefix
+%%  ^^^^^^ carveBlockquote
 
 A span with a language [x]{:fr} here.
 %%                           ^^^ carveAttrLang
-%%                       ^^^^ carveSpan
+%%                       ^ carveSpanDelim
+%%                        ^ carveSpan
+%%                         ^ carveSpanDelim
+%%                          ^ carveElementAttr
 
 Subtags and a class [y]{:zh-Hant .hl} here.
 %%                        ^^^^^^^^ carveAttrLang
@@ -40,12 +44,12 @@ Subtags and a class [y]{:zh-Hant .hl} here.
 {:de}
 %% ^^^ carveAttrLang
 
-An over-long tag [u]{:toolongtag} is prose.
-%%                     ^^^^^^^^^ carveSpan
+An over-long tag [u]{:toolongtag} has no length limit.
+%%                     ^^^^^^^^^ carveElementAttr
 
 A colon-leading value [v]{key=:fr} is a value.
 %%                          ^^^ carveAttrKey
-%%                              ^^^ carveSpan
+%%                              ^^^ carveOpenerAttrValue
 
 ::: figure
 %%^^^^^^^^^^ carveFigureGroupFence
@@ -1283,7 +1287,8 @@ This costs .cls words
 | a | b |
 %%  ^ carveTable
 > quote
-%%^^^^^^^ carveBlockquote
+%%^^ carveQuotePrefix
+%%  ^^^^^ carveBlockquote
 ::::
 
 %% A use alone on its line is a one-line block, so a heading below it opens;

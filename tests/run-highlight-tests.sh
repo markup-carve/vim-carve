@@ -216,7 +216,7 @@ CASES
 
 # A `:` line is a description only below a term; a lazy colon line in a quote
 # and a lone one are paragraph text (carve#3493).
-for case in 'carveDefBody|:: t\n: d' 'carveDefBody|:: t\n\n: d' '-|: d' \
+for case in 'carveDefMarker|:: t\n: d' 'carveDefMarker|:: t\n\n: d' '-|: d' \
             '-|> a\n: d' '-|> :: t\n: d' '-|:: t\n\nfoo\n: d'; do
   expected="${case%%|*}"
   printf '%b\n' "${case#*|}" > "$work/case.crv"
@@ -231,7 +231,7 @@ for case in 'carveDefBody|:: t\n: d' 'carveDefBody|:: t\n\n: d' '-|: d' \
     -c 'qa!' </dev/null >/dev/null 2>&1
   actual="$(tr -d '\r\n' < "$work/out")"
   actual="${actual:--}"
-  if [[ "$actual" == "$expected" || ( "$expected" == - && "$actual" != carveDefBody ) ]]; then
+  if [[ "$actual" == "$expected" || ( "$expected" == - && "$actual" != carveDefMarker ) ]]; then
     pass=$((pass + 1))
   else
     fails+=("${case#*|}: expected $expected on the last line, got $actual")
@@ -386,6 +386,13 @@ if grep -q 'E[0-9]\+:' "$work/out"; then
   fails+=("long unclosed emphasis line: $(grep -o 'E[0-9]\+:.*' "$work/out" | head -n1)")
 else
   pass=$((pass + 1))
+fi
+
+# Every group has a style, and the constructs in styles.vim get theirs.
+if out="$("$vim_bin" -Nu NONE --cmd "set runtimepath^=$root" -es -S "$here/styles.vim" 2>&1 </dev/null)"; then
+  pass=$((pass + 1))
+else
+  fails+=("tests/styles.vim: $out")
 fi
 
 if ((${#fails[@]})); then
