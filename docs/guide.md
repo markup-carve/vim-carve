@@ -59,13 +59,16 @@ from 0.1.
   caption is colored only directly below a block that takes one (table, code
   block, quote, image or display math line, figure group), and headings, list
   markers, definitions, tables, container fences and fenced code are
-  recognized inside `> ` quotes. An indented heading is colored below a blank
+  recognized inside `> ` quotes. The same blocks are recognized directly behind
+  a list marker (`- - a`, `- = H`, `- | a |`). An indented heading is colored below a blank
   line, an attribute or comment line, the end of a block, or another indented
   heading that does not stand further left. Frontmatter
   without a closing `---` runs to the end of the file, and so does a block with
   a format name (`--- yaml`) further down, which needs a blank or an attribute
   line above it. Not covered: such a line inside a `:::` container (it is text
   there but colored), a caption below a `::: >` fenced quote, a
+  line block, a comment fence or a leaf extension directly behind a list marker,
+  a `^` span mark in a quoted table, a
   list after an indented paragraph line, a heading or quote directly under the
   text of a list item (it is colored), and an inline attribute block at the
   start of a lazy line (it is colored too).

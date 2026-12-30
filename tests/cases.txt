@@ -24,8 +24,8 @@ carveHeading1	# <NBSP>Title
 -	>no space
 -	>>x
 -	>> x
-carveBlockquote	>
-carveBlockquote	> real quote
+carveQuotePrefix	>
+carveQuotePrefix	> real quote
 
 # A DELIMITED INLINE COMMENT, `{% ... %}` (markup-carve/carve#1239). The payload
 # is hidden the way `%%` hides a line, so the emphasis rules must not reach in.
@@ -44,7 +44,7 @@ carveDelim	`{% stays code %}`
 -	>+
 -	>>+
 -	>> +
-carveTableContinuation	+ more | z |
+carveTableContinuationMarker	+ more | z |
 
 # Carve 0.2: `=` headings (C2-B-151); `~~~`, `___` and spaced runs open
 # nothing (U-044, U-045, U-116); a bare `_x_` is text (U-065); a `+` bullet is

@@ -149,7 +149,7 @@ for [line, needle, group] in [
       \ ['| *hello|* |', 'hello', 'carveTable']]
   call s:column([line], 1, needle, group)
 endfor
-call s:check(['| a |', '+ b |', '^ cap'], {2: 'carveTableContinuation', 3: 'carveCaption'})
+call s:check(['| a |', '+ b |', '^ cap'], {2: 'carveTableContinuationMarker', 3: 'carveCaption'})
 call s:check(['| a |', '+ b \|'], {2: ''})
 
 call s:check(['::: figure', '  - item', '  :::', '^ cap'],
@@ -239,7 +239,7 @@ call s:check(['![pic](url) text `a', '- b` c'], {2: 'carveCodeLines'})
 call s:check(['x `a ``` b', 'c` d', '', '# H'], {2: 'carveCodeNext', 4: 'carveHeading1'})
 
 " A tilde run opens nothing, in a quote either.
-call s:check(['> ~~~', '> x', '> ~~~'], {1: 'carveBlockquote', 2: 'carveBlockquote'})
+call s:check(['> ~~~', '> x', '> ~~~'], {1: 'carveQuotePrefix', 2: 'carveQuotePrefix'})
 
 " Emphasis reads word boundaries and its own delimiter as the engine does
 " (C2-I-047, C2-I-053).
