@@ -68,10 +68,11 @@ from 0.1.
   line above it. Not covered: such a line inside a `:::` container (it is text
   there but colored), a caption below a `::: >` fenced quote, a
   line block directly behind a list marker, a comment fence behind a quoted or a
-  second one, a quote directly below an indented text line (its `>` is colored),
+  second one, a quote directly below a heading of two lines (only a table or a
+  container fence in it is colored), a term below a description of two lines,
   a `^` span mark in a quoted table or below a row that holds a `<` mark, a
-  list after an indented paragraph line, a table with a `header-rows` count
-  other than 0 (its `^` marks stay plain), and an inline attribute block at the
+  list after an indented paragraph line, a table with a row count such as
+  `header-rows` (its `^` marks stay plain), and an inline attribute block at the
   start of a lazy line (it is colored too).
 - After a jump the highlighting is worked out from 500 lines above the screen.
   Inside a longer code block, the fences further down show that the text is code.

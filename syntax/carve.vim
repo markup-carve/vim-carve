@@ -147,6 +147,10 @@ syntax match carveAttrLang  /\%({\|\s\)\@<=:\%([[:alnum:]]\{1,8}\%(-[[:alnum:]]\
 " not separate (markup-carve/carve#525).
 execute 'syntax match carveBlockquote /^\%([ \t]*>\)\@=\%(' . s:item_text . '\+' . s:text . '.*\n\)\@<![ \t]*>\( \|$\).*$/ contains=carveQuotePrefix,@carveQuoted,@carveInline,carveLineVerbatim,carveTrailingComment,@Spell'
       \ . ' nextgroup=carveCaption skipnl'
+" Below an indented text line it is mostly text, but a quote below a heading of two
+" lines. So it takes a caption and shows no block of its own.
+execute 'syntax match carveBlockquote /^\%([ \t]*>\)\@=\%(^[ \t]\+' . s:text . '.*\n\)\@<=[ \t]*>\( \|$\).*$/'
+      \ . ' contains=carveQuotedTable,carveQuotedDivFence,@carveInline,carveLineVerbatim,carveTrailingComment,@Spell nextgroup=carveCaption skipnl'
 " A caption belongs to the block above it: a table, a code block, a quote, an
 " image or display math line, a figure group. It is reachable only through
 " those blocks' nextgroup, so a `^ ` line after a paragraph, a heading, a list
@@ -209,7 +213,7 @@ execute 'syntax region carveBehindComment contained matchgroup=carveCommentFence
       \ . ' start=/%\@=\%(^\z(\s*\)' . s:fence_lead . '\)\@200<=\z(%\{3,}\).*$/ end=/^\s*\z2%*\s*$/'
       \ . ' end=/^\%(\s*\z2%*\s*$\)\@!\ze\%(\z1\s\)\@!\s*\S/ contains=carveTodo,@Spell'
 syntax match carveBehindRule /\*\{3,}\s*$/ contained
-syntax cluster carveBehindMarker contains=carveBehindListBullet,carveBehindListNumber,carveBehindListTask,carveBehindHeading,carveBehindDefTerm,carveBehindQuotePrefix,carveBehindTable,carveBehindDivFence,carveBehindRule,carveBehindLeafExt,carveBehindComment
+syntax cluster carveBehindMarker contains=carveBehindListBullet,carveBehindListNumber,carveBehindListTask,carveBehindHeading,carveBehindDefTerm,carveBehindQuotePrefix,carveBehindTable,carveBehindDivFence,carveBehindRule,carveBehindLeafExt,carveBehindComment,carveBehindTableCount
 unlet s:lower s:upper s:marker_attr s:marker_one s:marker_two
 syntax match carveTaskMark   /\[[ xX\-_\/!>?]\]/ contained
 
@@ -373,8 +377,7 @@ for [s:group, s:pattern, s:next] in [['carveTable', '^\s*' . s:row, 'Row'], ['ca
         \ . ' nextgroup=carve' . (s:group =~# 'Behind' ? 'List' : '') . 'Caption' . (empty(s:next) ? '' : ',carveTableBelow' . s:next)
         \ . (s:next ==# 'Head' ? ',carveTableHeadContinuation' : ',carveTableRowContinuation') . ' skipnl'
 endfor
-" The rows below `{header-rows=0}` or another count, see carveTableAttr0.
-execute 'syntax match carveTableFirst0 /^\s*' . s:row . '/ contained' . s:row_groups . ' nextgroup=carveCaption,carveTableRowContinuation,carveTableBelowRow skipnl'
+" The rows of a table with a row count, see carveTableCount.
 execute 'syntax match carveTableCounted /^\s*\%(' . s:row . '\|+' . s:row_cells . '\s*$\)/ contained' . s:row_groups
       \ . ',carveTableContinuationMarker nextgroup=carveCaption,carveTableCounted skipnl'
 unlet s:head_cell s:head_mark s:head_below s:wide_row
@@ -816,13 +819,10 @@ endfor
 let s:not_text = '\%(' . s:item_text . '*' . s:text . '.*\n\)\@<!'
 execute 'syntax match carveListHeading /^\%([ \t]\+[#=]\)\@=' . s:not_text . '[ \t]\+\%(#\{1,6}\|=\{1,6}\) \+\S.*$/ contained containedin=' . s:item_names
       \ . ' contains=@carveInline,carveTrailingComment,@Spell'
-execute 'syntax match carveListDefTerm /^\%([ \t]\+:\)\@=\%(' . s:item_text . '\+' . s:text . '.*\n\)\@<![ \t]\+:: \+\S.*$/ contained containedin=' . s:item_names . ' contains=@carveInline,@Spell'
+execute 'syntax match carveListDefTerm /^\%([ \t]\+:\)\@=' . s:not_text . '[ \t]\+:: \+\S.*$/ contained containedin=' . s:item_names . ' contains=@carveInline,@Spell'
 execute 'syntax match carveListDefBody /^[ \t]\+: \+\S.*$/ contained containedin=' . s:item_names . ' contains=@carveInline,@Spell'
 execute 'syntax match carveListDefBody /^\%([ \t]\+:\)\@=\%(' . s:item_text . '*::\= .*\n\)\@<=[ \t]\+: \+\S.*$/ contained containedin=' . s:item_names . ' contains=carveDefMarker,@carveInline,@Spell'
 unlet s:not_text s:item_text s:quoted_open s:quoted_block
-
-" A quote marker below a further text line of an item is text.
-execute 'syntax match carveLazyQuote /^\%([ \t]*>\)\@=\%(^[ \t]\+' . s:text . '.*\n\)\@<=[ \t]*>/ contained containedin=' . s:item_names . ' transparent contains=NONE'
 
 " An image or display math line takes a caption.
 execute 'syntax match carveFigureLine /^[ \t]*\%(!' . s:link_label . '\%((' . s:link_dest . s:link_title . ')\|\[[^]]*\]\)\%({[^}]*}\)\=\|\$\$`[^`]\+`\)\s*$/'
@@ -852,20 +852,15 @@ syntax match carveRefDef   /^\s*\[[^^][^]]*\]: .*$/ contains=carveRefLabel,carve
 syntax match carveFootDef  /^\s*\[\^[^]]\+\]: .*$/  contains=carveFootRef,@carveInline
 syntax match carveAbbrDef  /^\s*\*\[[^]]\+\]: .*$/  contains=carveAbbrLabel
 
-" `{header-rows=0}` puts every row in the body (C2-B-186). With another count it is
-" not known here which rows share a part of the table, so no `^` is a span mark.
-let s:count = '\s*{\%("\%([^"\\]\|\\.\)*"\|''\%([^''\\]\|\\.\)*''\|[^}"'']\)*\%({\|\s\)\@1<='
-let s:zero = 'header-rows=\(["'']\=\)0\1[ }]'
-let s:other = '\%(header-rows=\%(\(["'']\=\)0\1[ }]\)\@!\|\%(body\|footer\)-\%(header-\)\=rows=\)'
-for [s:name, s:start, s:next] in [
-      \ ['carveTableAttrCountMore contained', '^\s*{', 'carveTableCounted,carveTableAttrCountMore'],
-      \ ['carveTableAttr0More contained', '^\s*{', 'carveTableFirst0,carveTableAttr0More,carveTableAttrCount'],
-      \ ['carveTableAttr0', '^\%(' . s:count . s:zero . '\)\@=\s*{', 'carveTableFirst0,carveTableAttr0More,carveTableAttrCount'],
-      \ ['carveTableAttrCount', '^\%(' . s:count . s:other . '\)\@=\s*{', 'carveTableCounted,carveTableAttrCountMore']]
-  execute 'syntax match ' . s:name . ' /' . s:start . '[^}]*}\s*$/ contains=carveAttrId,carveAttrClass,carveAttrKey,carveAttrLang'
-        \ . ' nextgroup=' . s:next . ' skipnl'
-endfor
-unlet s:count s:zero s:other s:name s:start s:next
+" A row count such as `{header-rows=1}` divides a table in a way that is not known
+" here, so no `^` in it is a span mark.
+let s:counted = ' nextgroup=carveTableCounted,carveTableCountMore,carveTableCountComment skipnl'
+let s:attr_line = '}\s*$/ contains=carveAttrId,carveAttrClass,carveAttrKey,carveAttrLang' . s:counted
+execute 'syntax match carveTableCount /^\s*{.*-rows=.*' . s:attr_line
+execute 'syntax match carveTableCountMore contained /^\s*{.*' . s:attr_line
+execute 'syntax match carveTableCountComment contained /^\s*%%\%([^%].*\)\=$/' . s:counted
+execute 'syntax match carveBehindTableCount contained /{.*-rows=.*}\s*$/' . s:counted
+unlet s:counted s:attr_line
 
 " Thematic break: three or more stars. `---`, `___` and spaced runs are text
 " in Carve 0.2 (U-044, U-045).
@@ -970,12 +965,10 @@ highlight default link carveDivLabel       Identifier
 
 highlight default link carveTable          Normal
 highlight default link carveTableBelowRow  carveTable
-highlight default link carveTableFirst0    carveTable
 highlight default link carveTableCounted   carveTable
-highlight default link carveTableAttr0     carveBlockAttr
-highlight default link carveTableAttr0More carveBlockAttr
-highlight default link carveTableAttrCount carveBlockAttr
-highlight default link carveTableAttrCountMore carveBlockAttr
+highlight default link carveTableCount     carveBlockAttr
+highlight default link carveTableCountMore carveBlockAttr
+highlight default link carveTableCountComment carveComment
 highlight default link carveTableBelowHead carveTable
 highlight default link carveTableHeader    Title
 highlight default link carveTableCellAttr  PreProc
