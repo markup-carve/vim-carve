@@ -69,8 +69,8 @@ from 0.1.
   there but colored), a caption below a `::: >` fenced quote, a
   line block directly behind a list marker, a comment fence behind a quoted one,
   a `^` span mark in a quoted table or below a row that holds a `<` mark, a
-  list after an indented paragraph line, a heading or quote directly under the
-  text of a list item (it is colored), and an inline attribute block at the
+  list after an indented paragraph line, a table with a `header-rows` count
+  other than 0 (its `^` marks stay plain), and an inline attribute block at the
   start of a lazy line (it is colored too).
 - After a jump the highlighting is worked out from 500 lines above the screen.
   Inside a longer code block, the fences further down show that the text is code.
