@@ -196,7 +196,24 @@ run_case 'a leaf line with text behind it is prose' \
   $'::a[x] y\n' 0 0 - -
 run_case 'a glued div name is the div type' \
   $':::note\nx\n:::\n' 0 3 type 7
-checks=25
+
+# `{table}` turns a csv or tsv fence or code include into a table (C2-N-045,
+# C2-B-255), above the block or on the fence opener; elsewhere it is a plain key.
+run_case 'a table key above a csv fence' \
+  $'{table}\n```csv\na,b\n```\n' 0 1 attribute.builtin 6
+run_case 'a table key above a csv include' \
+  $'{table}\n{{ d.csv @code:csv }}\n' 0 1 attribute.builtin 6
+run_case 'a table key above an include with a quoted language' \
+  $'{table}\n{{ d.csv @code:"csv" }}\n' 0 1 attribute.builtin 6
+run_case 'a table key above a quoted csv include' \
+  $'> {table}\n> {{ d.csv @code:csv }}\n' 0 3 attribute.builtin 8
+run_case 'a table key above a plain include' \
+  $'{table}\n{{ d.csv }}\n' 0 1 property 6
+run_case 'a table key on a csv fence opener' \
+  $'```csv {table}\na,b\n```\n' 0 8 attribute.builtin 13
+run_case 'a table key on another fence opener' \
+  $'```js {table}\nx\n```\n' 0 7 property 12
+checks=32
 
 if ((${#fails[@]})); then
   printf 'tree-sitter capture failures:\n'

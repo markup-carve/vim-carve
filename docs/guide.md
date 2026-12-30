@@ -339,12 +339,14 @@ Two deliberate deltas in `injections.scm`, both backed by `plugin/carve.lua`:
 Both are recorded in `tools/query-deltas/injections.scm.diff`, and the drift
 check requires the file to differ from upstream by exactly that.
 
-Two deltas in `highlights.scm`, recorded in `tools/query-deltas/highlights.scm.diff`:
+Three deltas in `highlights.scm`, recorded in `tools/query-deltas/highlights.scm.diff`:
 every literal `=` in a `#match?` pattern is spelled `[=]`. Neovim compiles
 `#match?` as a very-magic Vim regex, where a bare `=` is a quantifier, so the
 upstream heading-level patterns fail with `E866: (NFA regexp) Misplaced =` and
 `^=` marks every table cell as a header.
 The heading-level patterns also take the spaces in front of an indented marker.
+The `{table}` key is colored above a CSV or TSV include and on a CSV or TSV fence
+opener.
 
 `install_revision` (below) is pinned to the tree-sitter-carve release tag
 these were copied from, so `:TSInstall carve` compiles a grammar that matches
