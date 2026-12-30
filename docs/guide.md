@@ -67,8 +67,8 @@ from 0.1.
   a format name (`--- yaml`) further down, which needs a blank or an attribute
   line above it. Not covered: such a line inside a `:::` container (it is text
   there but colored), a caption below a `::: >` fenced quote, a
-  line block, a comment fence or a leaf extension directly behind a list marker,
-  a `^` span mark in a quoted table, a
+  line block directly behind a list marker, a comment fence behind a quoted one,
+  a `^` span mark in a quoted table or below a row that holds a `<` mark, a
   list after an indented paragraph line, a heading or quote directly under the
   text of a list item (it is colored), and an inline attribute block at the
   start of a lazy line (it is colored too).

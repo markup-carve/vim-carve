@@ -197,8 +197,12 @@ syntax match carveBehindHeading /\%(#\{1,6}\|=\{1,6}\) \+\S.*$/ contained contai
 syntax match carveBehindDefTerm /:: \+\S.*$/ contained contains=@carveInline,carveTrailingComment,@Spell
 syntax match carveBehindQuotePrefix />\%( \|$\)/ contained nextgroup=@carveBehindMarker skipwhite
 syntax match carveBehindDivFence /:\{3,}.*$/ contained contains=carveTrailingComment,carveAdmonition,carveDivTitle,carveDivLabel,carveOpenerAttr
+" Without its closer it ends with the item, as `carveListCommentBlock` does.
+execute 'syntax region carveBehindComment contained matchgroup=carveCommentFence'
+      \ . ' start=/%\@=\%(^\z(\s*\)' . s:fence_lead . '\+\)\@200<=\z(%\{3,}\).*$/ end=/^\s*\z2%*\s*$/'
+      \ . ' end=/^\%(\s*\z2%*\s*$\)\@!\ze\%(\z1\s\)\@!\s*\S/ contains=carveTodo,@Spell'
 syntax match carveBehindRule /\*\{3,}\s*$/ contained
-syntax cluster carveBehindMarker contains=carveBehindListBullet,carveBehindListNumber,carveBehindListTask,carveBehindHeading,carveBehindDefTerm,carveBehindQuotePrefix,carveBehindTable,carveBehindDivFence,carveBehindRule
+syntax cluster carveBehindMarker contains=carveBehindListBullet,carveBehindListNumber,carveBehindListTask,carveBehindHeading,carveBehindDefTerm,carveBehindQuotePrefix,carveBehindTable,carveBehindDivFence,carveBehindRule,carveBehindLeafExt,carveBehindComment
 unlet s:lower s:upper s:marker_attr s:marker_one s:marker_two
 syntax match carveTaskMark   /\[[ xX\-_\/!>?]\]/ contained
 
@@ -343,16 +347,29 @@ execute 'syntax match carveTableColSpan /<\@=\%(' . s:cell_lead . '\)\@200<=\%(\
       \ . s:cell_lead . '\)\@200<!<\ze\s*|/ contained'
 execute 'syntax match carveTableRowSpan /\^\@=\%(' . s:cell_lead . '\)\@200<=\^\ze\s*|/ contained'
 let s:row_groups = ' contains=carveTableSep,carveTableHeader,carveTableCellAttr,carveTableText,carveTableComment,carveTableColSpan,@carveInlineRow,@Spell'
-let s:head_row = '\%(|=[ \t{]\@=' . s:cell_part . '*\)\+|' . s:row_tail
+" Every cell of a head row starts with `|=`, below another head row it may also be
+" a lone `^`.
+let s:head_cell = '|=[ \t{]\@=' . s:cell_part . '*'
+let s:head_row = '\%(' . s:head_cell . '\)\+|' . s:row_tail
+let s:head_mark = '\%(|\%({[^}]*}\)*\s*\^\s*|\@=\)'
+let s:head_below = s:head_mark . '*' . s:head_cell . '\%(' . s:head_cell . '\|' . s:head_mark . '\)*|' . s:row_tail
+" No `^` joins a cell that a `<` made wider. The column is not known here, so a
+" row with a `<` leads to no span at all.
+let s:wide_row = '\%(|\%(' . s:cell_part . '\||\)\+|\%({[^}]*}\)*\s*<\s*|\)\@=' . s:row
 " A row leads to the row below it, since a pattern that looks back over a long row
 " is slow. A head row leads to a head row only: no span crosses into the body.
 for [s:group, s:pattern, s:next] in [['carveTable', '^\s*' . s:row, 'Row'], ['carveTable', '^\s*' . s:head_row, 'Head'],
-      \ ['carveTableBelowRow contained', '^\s*' . s:row, 'Row'], ['carveTableBelowHead contained', '^\s*' . s:head_row, 'Head'],
-      \ ['carveBehindTable contained', s:row, 'Row'], ['carveBehindTable contained', s:head_row, 'Head']]
+      \ ['carveTableBelowRow contained', '^\s*' . s:row, 'Row'], ['carveTableBelowHead contained', '^\s*' . s:head_below, 'Head'],
+      \ ['carveBehindTable contained', s:row, 'Row'], ['carveBehindTable contained', s:head_row, 'Head'],
+      \ ['carveTable', '^\s*' . s:wide_row, ''], ['carveTableBelowRow contained', '^\s*' . s:wide_row, ''], ['carveBehindTable contained', s:wide_row, '']]
   execute 'syntax match ' . s:group . ' /' . s:pattern . '/' . s:row_groups . (s:group =~# 'Below' ? ',carveTableRowSpan' : '')
-        \ . ' nextgroup=carve' . (s:group =~# 'Behind' ? 'List' : '') . 'Caption,carveTableBelow' . s:next
+        \ . ' nextgroup=carve' . (s:group =~# 'Behind' ? 'List' : '') . 'Caption' . (empty(s:next) ? '' : ',carveTableBelow' . s:next)
         \ . (s:next ==# 'Head' ? ',carveTableHeadContinuation' : '') . ' skipnl'
 endfor
+" The first row below `{header-rows=0}` and `{header-rows=1}`, see carveTableAttr0.
+execute 'syntax match carveTableFirst0 /^\s*' . s:row . '/ contained' . s:row_groups . ' nextgroup=carveCaption,carveTableBelowRow skipnl'
+execute 'syntax match carveTableFirst1 /^\s*' . s:row . '/ contained' . s:row_groups . ' nextgroup=carveCaption skipnl'
+unlet s:head_cell s:head_mark s:head_below s:wide_row
 unlet s:cell_lead s:row_groups s:head_row s:group s:pattern s:next
 " A GFM separator row is an ordinary row in Carve 0.2 (U-055).
 
@@ -551,7 +568,7 @@ unlet s:run s:run_close s:run_start s:run_end s:run_first s:run_other s:group s:
 
 " Links, autolinks, images, cross-refs, references.
 syntax region carveLink matchgroup=carveDelim start=/\[/ end=/\]/ oneline keepend
-      \ nextgroup=carveLinkUrl,carveLinkRef contains=@carveInlineNoLink concealends
+      \ nextgroup=carveLinkUrl,carveLinkRef contains=@carveInlineNoLink,carveCrossRefOld concealends
 execute 'syntax match carveLinkUrl `(' . s:link_dest . s:link_title . ')` contained contains=carveUrl nextgroup=carveElementAttr'
 syntax match carveLinkRef /\[[^]]*\]/ contained nextgroup=carveElementAttr
 execute 'syntax match carveImage `!\[[^]]*\](' . s:link_dest . s:link_title . ')` contains=carveUrl nextgroup=carveElementAttr'
@@ -569,7 +586,7 @@ syntax match carveUrl /\%(https\?\|ftp\|mailto\):[^ \t)>]\+/ contained
 
 " Footnote references and inline footnotes.
 syntax match carveFootRef /\[\^[^]]\+\]/ nextgroup=carveElementAttr
-syntax match carveFootInline /\^\[[^]]*\]/ contains=@carveInlineNoLink nextgroup=carveElementAttr
+syntax match carveFootInline /\^\[[^]]*\]/ contains=@carveInlineNoLink,carveCrossRefOld nextgroup=carveElementAttr
 
 " Attributes glued to an element (C2-I-028). Any other `{k=v}` in a line is text,
 " so only the `nextgroup` of an element leads here.
@@ -613,8 +630,9 @@ for [s:group, s:sigil] in [['carveMention', '@'], ['carveTag', '#']]
   execute 'syntax match ' . s:group . ' /\%#=2' . s:sigil . '\@=' . s:wordch . '\@1<!' . s:sigil
         \ . '\%([[:alnum:]_-]*\a\)\@=[[:alnum:]_][[:alnum:]_-]*/'
 endfor
-" `</#a|text>` is a link of Carve 0.1 and text now.
-syntax match carveCrossRefOld /<\/#[[:alnum:]_-]\+|[^>|[:space:]@*{}`[\\]*>/ transparent contains=NONE
+" A cross-reference that is no plain word, as the `</#a|text>` of Carve 0.1, is
+" one literal token up to a space. In a table row its pipe ends the cell.
+syntax match carveCrossRefOld /<\/#\%([[:alnum:]_-]\+>\)\@![^>[:space:]]\+>/ transparent contains=NONE
 unlet s:group s:sigil
 
 " RESERVED INCLUDE DIRECTIVE, `{{ path #section @opt:value }}` (spec PART 9
@@ -747,6 +765,7 @@ let s:leaf_nest = '\%(' . s:leaf_flat . '\|\[' . s:leaf_flat . '*\]\)'
 let s:leaf_label = '\%(' . s:leaf_flat . '\|\[' . s:leaf_nest . '*\]\)*'
 let s:leaf_ext = '::' . s:ext_name . '\[' . s:leaf_label . '\]\%({[^}]*}\)*\s*$'
 execute 'syntax match carveLeafExt /^\s*' . s:leaf_ext . '/ contains=carveLeafExtName,carveInlineAttr'
+execute 'syntax match carveBehindLeafExt /' . s:leaf_ext . '/ contained contains=carveLeafExtName,carveInlineAttr'
 execute 'syntax match carveLeafExtName /::\zs' . s:ext_name . '\ze\[/ contained'
 " An include that stands alone on its line is a block (C2-B-201 to C2-B-204).
 let s:include_path = '\%("\%(\\.\|[^"\\]\)\+"\|\%u201c[^\u201d]\+\%u201d\|[^ \t#@}"\u201c]\+\)'
@@ -814,6 +833,17 @@ syntax match carveRefDef   /^\s*\[[^^][^]]*\]: .*$/ contains=carveRefLabel,carve
 syntax match carveFootDef  /^\s*\[\^[^]]\+\]: .*$/  contains=carveFootRef,@carveInline
 syntax match carveAbbrDef  /^\s*\*\[[^]]\+\]: .*$/  contains=carveAbbrLabel
 
+" `{header-rows=0}` puts every row in the body, `{header-rows=1}` only the first
+" one in the head (C2-B-186).
+for s:count in [0, 1]
+  let s:tail = '[^}]*}\s*$/ contains=carveAttrId,carveAttrClass,carveAttrKey,carveAttrLang'
+        \ . ' nextgroup=carveTableFirst' . s:count . ',carveTableAttrMore' . s:count . ' skipnl'
+  execute 'syntax match carveTableAttr' . s:count . ' /^\s*{\%([^}]*\%({\|\s\)\@1<=header-rows=\("\=\)'
+        \ . s:count . '\1[ }]\)\@=' . s:tail
+  execute 'syntax match carveTableAttrMore' . s:count . ' contained /^\s*{' . s:tail
+endfor
+unlet s:count s:tail
+
 " Thematic break: three or more stars. `---`, `___` and spaced runs are text
 " in Carve 0.2 (U-044, U-045).
 syntax match carveRule /^\s*\*\{3,}\s*$/
@@ -841,6 +871,7 @@ highlight default link carveCommentInline  Comment
 highlight default link carveCommentDelim   Comment
 highlight default link carveCommentBlock   Comment
 highlight default link carveListCommentBlock carveCommentBlock
+highlight default link carveBehindComment  carveCommentBlock
 highlight default link carveCommentFence   Comment
 highlight default link carveTodo           Todo
 
@@ -910,6 +941,12 @@ highlight default link carveDivLabel       Identifier
 
 highlight default link carveTable          Normal
 highlight default link carveTableBelowRow  carveTable
+highlight default link carveTableFirst0    carveTable
+highlight default link carveTableFirst1    carveTable
+highlight default link carveTableAttr0     carveBlockAttr
+highlight default link carveTableAttr1     carveBlockAttr
+highlight default link carveTableAttrMore0 carveBlockAttr
+highlight default link carveTableAttrMore1 carveBlockAttr
 highlight default link carveTableBelowHead carveTable
 highlight default link carveTableHeader    Title
 highlight default link carveTableCellAttr  PreProc
@@ -976,6 +1013,7 @@ highlight default link carveSpan           Normal
 highlight default link carveSpanDelim      Delimiter
 highlight default link carveExtInline      Function
 highlight default link carveLeafExt         Delimiter
+highlight default link carveBehindLeafExt   carveLeafExt
 highlight default link carveLeafExtName     Function
 
 highlight default link carveFootRef        Identifier
