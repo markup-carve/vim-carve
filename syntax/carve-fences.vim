@@ -219,17 +219,20 @@ for s:n in range(2, 8)
   let s:outer .= '\z(\S\).\{' . (s:n - 2) . '} \|'
   let s:indent .= '\|\z' . s:n . '\@! \{' . (s:n + 1) . '}'
 endfor
-function! s:BehindMarkers(char, opener) abort
-  return '\%#=1\%( \@1<=' . a:char . '\)\@=\%(^\z(\s*\)\%(' . s:lead . '\+' . a:opener . '$\)\@='
-        \ . '\%(' . s:outer . s:lead . '*\)' . s:lead . '\)\@<=\z(' . a:char . '\{3,}\)'
+function! s:BehindMarkers(char, opener, lead) abort
+  return '\%#=1\%( \@1<=' . a:char . '\)\@=\%(^\z(\s*\)\%(' . a:lead . '\+' . a:opener . '$\)\@='
+        \ . '\%(' . s:outer . a:lead . '*\)' . a:lead . '\)\@<=\z(' . a:char . '\{3,}\)'
 endfunction
-let s:fence_start = s:BehindMarkers('`', '`\{3,}[^`]*')
+let s:fence_start = [s:BehindMarkers('`', '`\{3,}[^`]*', b:carve_fence_lead), s:BehindMarkers('`', '`\{3,}[^`]*', s:lead)]
 let s:dedent = '\ze\%(\z1\%(' . s:indent . '\)\)\@!\s*\S/'
 function! s:ListFence(group, tail, body, more) abort
-  execute 'syntax region ' . a:group . ' matchgroup=carveCodeFence'
-        \ . ' start=/' . s:fence_start . a:tail . '/'
-        \ . ' end=/^\s*\z9`*\s*$/ end=/^' . s:dedent
-        \ . ' keepend contains=carveCodeInfo,' . a:body . a:more
+  " Behind a description or a footnote label only the marker itself leads here.
+  for [l:start, l:contained] in [[s:fence_start[0], ''], [s:fence_start[1], ' contained']]
+    execute 'syntax region ' . a:group . l:contained . ' matchgroup=carveCodeFence'
+          \ . ' start=/' . l:start . a:tail . '/'
+          \ . ' end=/^\s*\z9`*\s*$/ end=/^' . s:dedent
+          \ . ' keepend contains=carveCodeInfo,' . a:body . a:more
+  endfor
 endfunction
 let s:caption = ' nextgroup=carveListCaption skipnl'
 let s:plain = '\%([^`]*`\)\@!'
@@ -243,13 +246,13 @@ call s:ListFence('carveMathBlock', '\zemath\s*$', 'carveCodeBody', s:caption)
 " A comment block and a line block there end in the same way. The closer of a comment
 " may stand at any indent (C2-B-109).
 execute 'syntax region carveBehindComment contained matchgroup=carveCommentFence'
-      \ . ' start=/' . s:BehindMarkers('%', '%\{3,}.*') . '.*$/ end=/^\s*\z9%*\s*$/'
+      \ . ' start=/' . s:BehindMarkers('%', '%\{3,}.*', s:lead) . '.*$/ end=/^\s*\z9%*\s*$/'
       \ . ' end=/^\%(\s*\z9%*\s*$\)\@!' . s:dedent . ' contains=carveTodo,@Spell'
 execute 'syntax region carveBehindLineBlock contained transparent keepend matchgroup=carveLineBlock'
-      \ . ' start=/' . s:BehindMarkers(':', ':\{3,} \+|\s*') . ' \+|\s*$/ matchgroup=carveDivFence end=/^\s*\z9:*\s*$/'
+      \ . ' start=/' . s:BehindMarkers(':', ':\{3,} \+|\s*', s:lead) . ' \+|\s*$/ matchgroup=carveDivFence end=/^\s*\z9:*\s*$/'
       \ . ' matchgroup=NONE end=/^' . s:dedent . ' contains=@carveInline,carveCommentBlock,carveMathDisplay,@Spell'
 unlet! s:dedent
-execute 'syntax cluster carveBehindMarker add=carveRawBlock,carveMathBlock,carveCodeBlock'
+execute 'syntax cluster carveBehindMarker add=carveBehindQuotedCode,carveRawBlock,carveMathBlock,carveCodeBlock'
       \ . join(map(copy(s:list_tags), '",carveCodeBlock_" . v:val[1]'), '')
 unlet! s:plain s:caption s:pat s:lang s:list_tags s:outer s:indent s:fence_start s:n
 
@@ -263,16 +266,28 @@ for [s:run, s:more] in [['`\{3,}', '`*']]
         \ . ' keepend contains=carveQuotePrefix,@NoSpell'
 endfor
 unlet! s:run s:more
-" A comment block in a quote, also in one directly behind list markers.
-syntax region carveQuotedComment matchgroup=carveCommentFence
-      \ start=/^\z([ \t]*>\%( [ \t]*>\)*\) [ \t]*\z(%\{3,}\).*$/ end=/^\z1\%( [ \t]*\)\=\z2%*\s*$/
-      \ end=/^\%(\z1\%( \|$\)\)\@!/ keepend contains=carveQuotePrefix,carveTodo,@Spell
+" A comment block in a quote. Below text of a list item the quote is text, but below
+" the second line of a heading it is not, so the contained rule does not check that.
+for s:start in ['', ' contained']
+  execute 'syntax region carveQuotedComment' . s:start . ' matchgroup=carveCommentFence start=/^\%([ \t]*>\)\@='
+        \ . (empty(s:start) ? '\%(' . b:carve_text_above . '\)\@<!' : '') . '\z([ \t]*>\%( [ \t]*>\)*\) [ \t]*\z(%\{3,}\).*$/'
+        \ . ' end=/^\z1\%( [ \t]*\)\=\z2%*\s*$/ end=/^\%(\z1\%( \|$\)\)\@!/'
+        \ . ' keepend contains=carveQuotePrefix,carveTodo,@Spell nextgroup=carveCaption skipnl'
+endfor
+unlet s:start
+" The same in a quote directly behind list markers, and behind a marker in a quote.
 execute 'syntax region carveBehindQuotedComment contained matchgroup=carveCommentFence'
-      \ . ' start=/%\@=\%(^\s*' . b:carve_fence_lead . '\+>\%( >\)* \)\@200<=\z(%\{3,}\).*$/'
-      \ . ' end=/^\s\+>\%( [ \t]*>\)*\s*\z1%*\s*$/ end=/^\%(\s\+>\)\@!/ keepend contains=carveQuotePrefix,carveTodo,@Spell'
-execute 'syntax region carveBehindQuotedComment contained matchgroup=carveCommentFence'
-      \ . ' start=/\%#=1%\@=\%(^\z([ \t]*>\%( [ \t]*>\)*\) \z(\s*\)' . b:carve_fence_lead . '\+\)\@<=\z(%\{3,}\).*$/'
-      \ . ' end=/^\z1\s*\z3%*\s*$/ end=/^\%(\z1\s*\z3%*\s*$\)\@!\ze\%(\z1 \z2\s\|\z1\s*$\)\@!/ contains=carveQuotePrefix,carveTodo,@Spell'
+      \ . ' start=/\%#=1%\@=\%(^\s*' . s:lead . '\+\z(>\%( >\)*\) \)\@<=\z(%\{3,}\).*$/'
+      \ . ' end=/^\s\+\z1\s*\z2%*\s*$/ end=/^\%(\s\+\z1\%( \|$\)\)\@!/ keepend contains=carveQuotePrefix,carveTodo,@Spell'
+for [s:group, s:char, s:fence, s:body] in [['carveBehindQuotedComment', '%', 'carveCommentFence', '.*$/ contains=carveTodo,@Spell'],
+      \ ['carveBehindQuotedCode', '`', 'carveCodeFence', '\%([^`]*`\)\@!/ contains=carveCodeInfo,@NoSpell']]
+  let [s:tail, s:body] = split(s:body, '/')
+  execute 'syntax region ' . s:group . ' contained matchgroup=' . s:fence
+        \ . ' start=/\%#=1' . s:char . '\@=\%(^\z([ \t]*>\%( [ \t]*>\)*\) \z(\s*\)' . s:lead . '\+\)\@<=\z(' . s:char . '\{3,}\)' . s:tail . '/'
+        \ . ' end=/^\z1\s*\z3' . s:char . '*\s*$/ end=/^\%(\z1\s*\z3' . s:char . '*\s*$\)\@!\ze\%(\z1 \z2\s\|\z1\s*$\)\@!/'
+        \ . s:body . ',carveQuotePrefix'
+endfor
+unlet s:group s:char s:fence s:body s:tail
 " The engine reads 200 quote levels.
 syntax match carveQuotePrefix /^[ \t]*>\%( [ \t]*>\)\{,199}\%( \|$\)/ contained
 
