@@ -32,3 +32,30 @@
 <   (#match? @_cell "^="))
 ---
 >   (#match? @_cell "^[=]([ \t{<>?~]|$)"))
+424c425
+< ; (markup-carve/carve#3335); the include must be the paragraph's only content.
+---
+> ; (C2-N-045). A directive alone on its line is a block of its own (C2-B-156).
+432,438c433,436
+<   (paragraph
+<     .
+<     (include_directive
+<       option: (include_option
+<         name: (include_option_name) @_option
+<         value: (include_option_value) @_language))
+<     .))
+---
+>   (include_directive
+>     option: (include_option
+>       name: (include_option_name) @_option
+>       value: (include_option_value) @_language)))
+440a439,447
+>   (#any-of? @_language "csv" "tsv" "\"csv\"" "\"tsv\"" "'csv'" "'tsv'"))
+> 
+> ; `{table}` at the end of a csv or tsv fence opener makes a table too (C2-B-255).
+> ((table
+>   language: (language) @_language
+>   attributes: (opener_attributes
+>     (args
+>       (boolean_attribute) @attribute.builtin)))
+>   (#eq? @attribute.builtin "table")
