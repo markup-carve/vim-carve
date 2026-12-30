@@ -59,7 +59,8 @@ from 0.1.
   caption is colored only directly below a block that takes one (table, code
   block, quote, image or display math line, figure group), and headings, list
   markers, definitions, tables, container fences and fenced code are
-  recognized inside `> ` quotes. The same blocks are recognized directly behind
+  recognized inside `> ` quotes. A comment block in a quote is colored when its
+  closing fence follows within 100 lines. The same blocks are recognized directly behind
   a list marker (`- - a`, `- = H`, `- | a |`), behind the `:` of a description
   and behind the label of a footnote definition. An indented heading is colored below a blank
   line, an attribute or comment line, the end of a block, or another indented

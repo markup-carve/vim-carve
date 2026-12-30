@@ -156,7 +156,7 @@ syntax match carveBlockquote /^[ \t]*>\( \|$\).*$/ contains=carveQuotedTable,car
 let s:not_text = '\%(' . s:item_text . '*' . s:text . '.*\n\)\@<!'
 execute 'syntax match carveBlockquote /^\%([ \t]*>\)\@=' . s:not_text . '\%(\%(^:: .*\n\)\@<=[ \t]\)\@![ \t]*>\( \|$\).*$/'
       \ . ' contains=carveQuotePrefix,@carveQuoted,@carveInline,carveLineVerbatim,carveTrailingComment,@Spell nextgroup=carveCaption skipnl'
-execute 'syntax match carveQuoteBelowHeading contained /^[ \t]*>\( \|$\).*$/'
+execute 'syntax match carveQuoteBelowHeading contained /^>\( \|$\).*$/'
       \ . ' contains=carveQuotePrefix,@carveQuoted,@carveInline,carveLineVerbatim,carveTrailingComment,@Spell nextgroup=carveCaption skipnl'
 " A caption belongs to the block above it: a table, a code block, a quote, an
 " image or display math line, a figure group. It is reachable only through
@@ -356,14 +356,15 @@ syntax match carveTableCellAttr /\%(|=\=\)\@<={[^}]*}/ contained
 execute 'syntax match carveTableComment /[ \t]\zs%%' . s:cell_part . '*/ contained contains=carveTodo,@Spell'
 " A cell that holds only `<` or `^` joins the one on its left or above it (C2-B-172).
 " In the first column, the first row or the first body row it joins nothing and is text
-" (C2-B-173, C2-B-174). The number of cells in the row above is not compared.
+" (C2-B-173, C2-B-174). The number of cells in the row above is not compared, and a
+" row below a comment line counts as one with a row above.
 let s:cell_lead = '\%(\%(\\\\|\|\\\@1<!|\)\%(=[ \t{]\@=\)\=\%({[^}]*}\)*\s*\)'
 execute 'syntax match carveTableSpan /\%([<^]\s*|\)\@=' . s:cell_lead . '\@200<=\%(\^\|\%(^[^|]*' . s:cell_lead . '\)\@100<!<\)/ contained'
 " The `^` of a row without one above it. That is checked once per row.
 execute 'syntax match carveTableNoSpan /\%(\^\s*|\)\@=' . s:cell_lead . '\@200<=\^/ contained transparent contains=NONE'
 let s:table_lead = '^[ \t]*\%(\%(> \|' . s:fence_lead . '\|: \+\|\[\^[^]]\+\]: \+\)[ \t]*\)*'
 let s:head_row = '\%(|=[ \t{<>?~|]\@=\%(' . s:cell_step . '\)*\)\+|\s*'
-let s:first_row = '\%(\%(' . s:table_lead . '[|+].*|.*\n[ \t>]*\)\@<!\|\%(' . s:table_lead . s:head_row . '\n[ \t>]*\)\@<=\%(' . s:head_row . '$\)\@!\)'
+let s:first_row = '\%(\%(' . s:table_lead . '\%([|+].*|.*\|%%%\@!.*\)\n[ \t>]*\)\@<!\|\%(' . s:table_lead . s:head_row . '\n[ \t>]*\)\@<=\%(' . s:head_row . '$\)\@!\)'
 " The NFA engine misses a row behind this check.
 let s:row_groups = ' contains=carveTableSep,carveTableHeader,carveTableCellAttr,carveTableText,carveTableComment,carveTableSpan,@carveInlineRow,@Spell'
 let s:first_groups = substitute(s:row_groups, 'carveTableSpan', '&,carveTableNoSpan', '')
@@ -608,7 +609,9 @@ syntax match carveSpanDelim /[][]/ contained
 " class, because the tag has a LENGTH limit: a subtag is at most eight
 " characters, so `{:toolongtag}` is prose and not an attribute block at all.
 " Braces with a key first and a cross-reference with a label are text, names in them too.
-execute 'syntax match carveLiteralText /{\@=\%(|=\=\)\@2<!\%(^' . s:attr_run . '\s*$\)\@!' . s:attr_run . '\|<\/#[[:alnum:]_-]*[^[:alnum:]_> \t-][^> \t]*>/ transparent contains=NONE'
+" In a table row they end at a pipe, so with one they are not read behind a pipe.
+execute 'syntax match carveLiteralText /[{<]\@=\%([^|}>]*|\&\%(|.*\)\@<=\)\@!\%({\@=\%(}\||=\=\)\@2<!\%(^' . s:attr_run . '\s*$\)\@!' . s:attr_run
+      \ . '\|<\/#[[:alnum:]_-]*[^[:alnum:]_> \t-][^> \t]*>\)/ transparent contains=NONE'
 execute 'syntax match carveInlineAttr /{\@=\%({:[[:alnum:]-]\{-}[[:alnum:]]\{9}\)\@!\%({[#.:]\)\@=\%(' . s:attr_run . '\)\@=[^}]*}/'
       \ . ' contains=carveAttrId,carveAttrClass,carveAttrKey,carveAttrLang'
 
@@ -858,7 +861,11 @@ syntax match carveAbbrDef  /^\*\[[^]]\+\]: .*$/  contains=carveAbbrLabel
 syntax match carveRule /^\s*\*\{3,}\s*$/
 
 let b:carve_fence_lead = s:fence_lead
-let b:carve_text_above = '^[ \t]*' . s:fence_lead . '*' . s:text . '.*\n'
+let b:carve_text_above = '\%(^[ \t]*' . s:fence_lead . '*' . s:text . '.*\n\)\@<!'
+" A quote that is one or two levels deeper than text in the quote above is text too.
+for s:n in [1, 2]
+  let b:carve_text_above .= '\%(\%(^[ \t]*\%(> *\)\{' . s:n . '}' . s:fence_lead . '*' . s:text . '.*\n\)\@<=[ \t]*\%(> *\)\{' . (s:n + 1) . '}\)\@!'
+endfor
 execute 'source ' . fnameescape(expand('<sfile>:p:h') . '/carve-fences.vim')
 unlet b:carve_fence_lead b:carve_text_above
 " A quote marker deeper than the text above is text. Defined after the general rule.

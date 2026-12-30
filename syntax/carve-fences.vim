@@ -266,14 +266,17 @@ for [s:run, s:more] in [['`\{3,}', '`*']]
         \ . ' keepend contains=carveQuotePrefix,@NoSpell'
 endfor
 unlet! s:run s:more
-" A comment block in a quote. Below text of a list item the quote is text, but below
-" the second line of a heading it is not, so the contained rule does not check that.
-for s:start in ['', ' contained']
-  execute 'syntax region carveQuotedComment' . s:start . ' matchgroup=carveCommentFence start=/^\%([ \t]*>\)\@='
-        \ . (empty(s:start) ? '\%(' . b:carve_text_above . '\)\@<!' : '') . '\z([ \t]*>\%( [ \t]*>\)*\) [ \t]*\z(%\{3,}\).*$/'
+" A comment block in a quote. Below text the quote is text. The lines above do not always
+" tell that, so the block needs its closer within 100 lines of the same quote. Otherwise
+" the closer of a fence that is text would hide what follows. The contained rule is for
+" the line below a heading of several lines.
+for [s:start, s:lead_in] in [['', '\%([ \t]*>\)\@=' . b:carve_text_above . '\z(\([ \t]*>\%( [ \t]*>\)*\)\)'], [' contained', '\z(\(>\%( [ \t]*>\)*\)\)']]
+  execute 'syntax region carveQuotedComment' . s:start . ' matchgroup=carveCommentFence start=/\%#=1^' . s:lead_in
+        \ . ' [ \t]*\z(\(%\{3,}\)\).*\%(\%(\n\1\%( .*\)\=\)\{-,99}\n\1\%( [ \t]*\)\=\2%*\s*$\)\@=/'
         \ . ' end=/^\z1\%( [ \t]*\)\=\z2%*\s*$/ end=/^\%(\z1\%( \|$\)\)\@!/'
         \ . ' keepend contains=carveQuotePrefix,carveTodo,@Spell nextgroup=carveCaption skipnl'
 endfor
+unlet s:lead_in
 unlet s:start
 " The same in a quote directly behind list markers, and behind a marker in a quote.
 execute 'syntax region carveBehindQuotedComment contained matchgroup=carveCommentFence'
