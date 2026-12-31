@@ -359,6 +359,35 @@ endfor
 " The sync rules of the included languages do not apply.
 call assert_notmatch('C-style', execute('syntax sync'))
 
+" The language keeps its colors when its opener is up to 75 lines above the screen.
+call s:jump(text + ['```csv'] + repeat(['a,b'], 110) + ['```'], {3075: 'carveCsvField'})
+
+" A jump costs the same in a file of any length. It must stay below 'redrawtime',
+" or Vim switches the highlighting off. Compared are sizes, not seconds.
+function! s:cost(lines) abort
+  let best = 1.0e9
+  for run in range(3)
+    silent %delete _
+    call setline(1, a:lines)
+    setlocal syntax=carve
+    let start = reltime()
+    for lnum in range(line('$') - 40, line('$'))
+      call synID(lnum, 1, 1)
+      call synID(lnum, col([lnum, '$']) - 1, 1)
+    endfor
+    let best = min([float2nr(best * 1.0e6), float2nr(reltimefloat(reltime(start)) * 1.0e6)]) / 1.0e6
+  endfor
+  return best
+endfunction
+let row = '| some *bold* | text /it/ | `code` | a [l](u) | b *c* | plain |'
+for [kind, unit] in [['table', [row]], ['prose', [repeat('some *plain* words and /more/ of them ', 12), '']],
+      \ ['list', ['- item *a*', '  - item `b` /c/']], ['code', ['let a = "x" // *b*']]]
+  let edge = kind ==# 'code' ? ['```js'] : []
+  let small = s:cost(edge + repeat(unit, 160 / len(unit)))
+  let large = s:cost(edge + repeat(unit, 3000 / len(unit)))
+  call assert_true(large < 2.5 * small, printf('%s: %.3f s for a jump in 3000 lines, %.3f s in 160', kind, large, small))
+endfor
+
 let g:carve_fenced_languages = ['xml']
 setlocal syntax=carve
 call s:check(['```xml', '<![CDATA[', 'Hello > world', ']]>', '```', '# Title'],

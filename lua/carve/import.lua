@@ -2,11 +2,13 @@
 -- file with `carve import`, then open it.
 
 local M = {}
+local uv = vim.uv or vim.loop
 
 M.formats = {
-  md = 'markdown',
-  markdown = 'markdown',
-  mdown = 'markdown',
+  -- Plain `markdown` has no tables, task lists or footnotes.
+  md = 'gfm',
+  markdown = 'gfm',
+  mdown = 'gfm',
   html = 'html',
   htm = 'html',
   djot = 'djot',
@@ -23,6 +25,50 @@ end
 function M.target_for(path)
   local stem = path:match('^(.*)%.[^./\\]+$') or path
   return stem .. '.crv'
+end
+
+-- The absolute path of a file name. Only a leading `~/` is expanded.
+local function absolute(name)
+  if name:sub(1, 2) == '~/' then
+    name = vim.fn.expand('~') .. name:sub(2)
+  elseif name:sub(1, 1) == '~' then
+    name = vim.fn.getcwd() .. '/' .. name
+  end
+  return vim.fn.fnamemodify(name, ':p')
+end
+
+-- The file named in the argument of :CarveImport. A name escaped for the command
+-- line (`my\ notes.md`) is found when no file has the name as typed.
+function M.typed(name)
+  local plain = absolute((name:gsub('\\(.)', '%1')))
+  if vim.fn.filereadable(absolute(name)) ~= 1 and vim.fn.filereadable(plain) == 1 then
+    return plain
+  end
+  return absolute(name)
+end
+
+-- Completion for :CarveImport. Neovim's own file completion expands special
+-- characters in a name. `lead` starts at the last space, so put the rest back.
+function M.complete(lead, line, pos)
+  local typed = line:sub(1, pos):match('CarveI%a*!?%s+(.*)$') or lead
+  local before = typed:sub(1, #typed - #lead)
+  local dir, base = typed:match('^(.*/)([^/]*)$')
+  dir, base = dir or '', base or typed
+  local found = {}
+  local handle = uv.fs_scandir(dir == '' and '.' or absolute(dir))
+  while handle do
+    local name = uv.fs_scandir_next(handle)
+    if not name then
+      break
+    end
+    if vim.startswith(name, base) and (base ~= '' or name:sub(1, 1) ~= '.') then
+      local path = dir .. name
+      local stat = uv.fs_stat(absolute(path))
+      table.insert(found, path:sub(#before + 1) .. (stat and stat.type == 'directory' and '/' or ''))
+    end
+  end
+  table.sort(found)
+  return found
 end
 
 -- vim.g.carve_command may be a string or a list, e.g. { 'npx', '-y', '@markup-carve/carve' }.
@@ -57,8 +103,6 @@ local function fail(msg)
   vim.notify('CarveImport: ' .. msg, vim.log.levels.ERROR)
   return nil, msg
 end
-
-local uv = vim.uv or vim.loop
 
 -- The buffer that shows `path`, or nil. bufnr() would also take the path as a
 -- pattern and return `a.crv.bak` for `a.crv`; bufadd() returns the buffer that
@@ -120,7 +164,7 @@ function M.import(file, opts)
   if file == '' then
     return fail('no file given and the buffer has no name')
   end
-  file = vim.fn.fnamemodify(file, ':p')
+  file = absolute(file)
   if vim.fn.filereadable(file) ~= 1 then
     return fail('cannot read ' .. file)
   end

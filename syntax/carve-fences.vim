@@ -294,7 +294,8 @@ unlet s:group s:char s:fence s:body s:tail
 " The engine reads 200 quote levels.
 syntax match carveQuotePrefix /^[ \t]*>\%( [ \t]*>\)\{,199}\%( \|$\)/ contained
 
-" A jump starts 750 lines above the screen, where a closer looks like an opener.
+" A jump starts 112 lines above the screen (1.5 times minlines; a table of 600 rows is too
+" slow for 'redrawtime' with 500), where a closer looks like an opener.
 " The fences below that line tell whether it is in a code block: an odd number
 " of bare ones in front of a sure opener (an info string, a list marker, a longer
 " fence) or of the end of the file. There the first one must follow a text line:
@@ -303,7 +304,7 @@ syntax match carveQuotePrefix /^[ \t]*>\%( [ \t]*>\)\{,199}\%( \|$\)/ contained
 " search for the next fence ends after 200,000 characters to keep a jump fast.
 " The included languages bring sync rules of their own.
 syntax sync clear
-syntax sync minlines=500
+syntax sync minlines=75
 " A lone `+` reads the line below it, so an edit there redraws it too.
 syntax sync linebreaks=1
 syntax sync match carveSync groupthere NONE /^/
