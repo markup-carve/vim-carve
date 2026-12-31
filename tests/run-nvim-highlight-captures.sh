@@ -146,6 +146,24 @@ run_case 'the div opener closing brace is a bracket' "$div" 0 12 has punctuation
 # Smart-punctuation arrows go through the one other #match? with `=` in it.
 run_case 'a <== arrow is smart punctuation' $'a <== b\n' 0 2 has string.special
 
+# Nodes of tree-sitter-carve 0.2.3: signs, row attributes (C2-B-167) and an
+# attribute block behind any inline element.
+run_case 'a (tm) sign is smart punctuation' $'a (tm) b\n' 0 2 has string.special
+run_case 'a +- sign is smart punctuation' $'1 +- 2\n' 0 2 has string.special
+run_case 'a +- next to another sign is text' $'1 +-- 2\n' 0 2 lacks string.special
+row=$'| a |{.r #i}\n'
+run_case 'the row attribute brace is a bracket' "$row" 0 5 has punctuation.bracket
+run_case 'a row class is a type' "$row" 0 6 has type
+run_case 'a row id is a tag' "$row" 0 9 has tag
+run_case 'the row attribute closing brace is a bracket' "$row" 0 11 has punctuation.bracket
+run_case 'a class behind strong text is a type' $'*s*{.a}\n' 0 4 has type
+run_case 'a class behind strong text is not strong' $'*s*{.a}\n' 0 4 lacks markup.strong
+run_case 'a class behind a link is a type' $'[l](u){.a}\n' 0 7 has type
+run_case 'a class behind an image is a type' $'![i](u){.a}\n' 0 8 has type
+run_case 'a class behind a code span is a type' $'`c`{.a}\n' 0 4 has type
+run_case 'a class behind a mention is text' $'@me{.a}\n' 0 4 lacks type
+run_case 'the = of a continuation cell is no operator' $'| a | b |\n+ |= c | d |\n' 1 3 lacks operator
+
 status=0
 PROBE_DIR="$work" timeout 600 "$nvim_bin" --clean -u "$work/init.lua" --headless \
   -c "luafile $work/probe.lua" -c 'qa!' > "$work/log" 2>&1 || status=$?

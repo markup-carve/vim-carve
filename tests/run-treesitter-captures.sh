@@ -124,23 +124,24 @@ run_case 'a # inside a quoted option value is not a tag' \
 # that way (vim-carve#40); this is the same line asserted on the tree-sitter
 # half, so a pin that predates the ruling cannot stay green here.
 #
-#   {{ part.crv @label:"a }} b" }} tail
+#   {{ part.crv @label:"a }} b" }}
 #   0  3        12    18 19     27 28
 #
 # The value row asserts its END, not only its name. Both readings paint a
 # `constant` at column 19 and differ only in how far it reaches, so a name-only
 # row would be green under either pin and pin nothing.
 run_case 'a quoted option value may hold the }} pair' \
-  '{{ part.crv @label:"a }} b" }} tail'$'\n' 0 19 constant 27
+  '{{ part.crv @label:"a }} b" }}'$'\n' 0 19 constant 27
 run_case 'the closer is the pair outside the quoted run' \
-  '{{ part.crv @label:"a }} b" }} tail'$'\n' 0 28 punctuation.special 30
+  '{{ part.crv @label:"a }} b" }}'$'\n' 0 28 punctuation.special 30
 
-# The controls. The first is the bound on the widening - a quoted alternative
-# requires its closer, so an unterminated quote falls back to the unquoted run
-# and still stops at the space. The second proves the tag rule still reaches a
-# real tag: dropping it would pass the row above on its own.
-run_case 'control: an unterminated quote still stops at the space' \
-  '{{ part.crv @label:"two words }}'$'\n' 0 19 constant 23
+# The controls. A directive stands alone on its line (C2-B-156), and an
+# unterminated quote makes the line text. The last one proves the tag rule still
+# reaches a real tag: dropping it would pass the row above on its own.
+run_case 'control: a directive with text behind it is text' \
+  '{{ part.crv @label:"a b" }} tail'$'\n' 0 0 - -
+run_case 'control: an unterminated quote makes the directive text' \
+  '{{ part.crv @label:"two words }}'$'\n' 0 0 - -
 run_case 'control: a tag outside a directive is still a tag' \
   'see #intro here'$'\n' 0 4 tag -
 
@@ -213,7 +214,15 @@ run_case 'a table key on a csv fence opener' \
   $'```csv {table}\na,b\n```\n' 0 8 attribute.builtin 13
 run_case 'a table key on another fence opener' \
   $'```js {table}\nx\n```\n' 0 7 property 12
-checks=32
+
+# Nodes of tree-sitter-carve 0.2.3; an older pin rejects the whole query.
+run_case 'a (tm) sign' $'a (tm) b\n' 0 2 string.special 6
+run_case 'a +- sign' $'1 +- 2\n' 0 2 string.special 4
+run_case 'a row attribute class' $'| a |{.r #i}\n' 0 6 type 8
+run_case 'a row attribute id' $'| a |{.r #i}\n' 0 9 tag 11
+run_case 'an attribute class behind strong text' $'*s*{.a}\n' 0 4 type 6
+run_case 'an attribute class behind a link' $'[l](u){.a}\n' 0 7 type 9
+checks=39
 
 if ((${#fails[@]})); then
   printf 'tree-sitter capture failures:\n'
