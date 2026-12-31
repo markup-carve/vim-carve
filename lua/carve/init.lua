@@ -33,7 +33,7 @@ local DEFAULTS = {
   -- (see README, "Bundled queries"), so an unpinned branch could compile a
   -- grammar newer or older than the queries and silently miss captures.
   -- Bump this alongside every query re-copy so the two stay paired.
-  install_revision = '0.2.2',
+  install_revision = '0.2.3',
   -- The grammar's directory inside the tree-sitter-carve repo; nil is the root.
   install_location = nil,
   -- Map the `carve` filetype to the `carve` language.
@@ -98,7 +98,7 @@ end
 -- The newest node type the bundled queries name. A parser built before
 -- install_revision lacks it, and Neovim then rejects the whole highlights
 -- query. Bump it with install_revision when a re-copy names a new node.
-M.required_node = 'opener_attributes'
+M.required_node = 'typographic_sign'
 
 -- Warn when the loaded parser is older than the bundled queries. Parsing one
 -- node is cheap; parsing highlights.scm takes Neovim 0.9 tens of seconds.

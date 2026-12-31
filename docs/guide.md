@@ -323,8 +323,8 @@ and maps the `carve` filetype to the `carve` language.
 
 ### Bundled queries
 
-`queries/carve/*.scm` are copied verbatim from tree-sitter-carve's
-`queries/` and are the source of truth: `highlights.scm`, `folds.scm`, `indents.scm`,
+`queries/carve/*.scm` are copied from tree-sitter-carve's `queries/`, apart from
+the deltas below, and are not edited here: `highlights.scm`, `folds.scm`, `indents.scm`,
 `injections.scm`, `locals.scm`, `textobjects.scm`, `context.scm`.
 
 Two deliberate deltas in `injections.scm`, both backed by `plugin/carve.lua`:
@@ -342,14 +342,8 @@ Two deliberate deltas in `injections.scm`, both backed by `plugin/carve.lua`:
 Both are recorded in `tools/query-deltas/injections.scm.diff`, and the drift
 check requires the file to differ from upstream by exactly that.
 
-Three deltas in `highlights.scm`, recorded in `tools/query-deltas/highlights.scm.diff`:
-every literal `=` in a `#match?` pattern is spelled `[=]`. Neovim compiles
-`#match?` as a very-magic Vim regex, where a bare `=` is a quantifier, so the
-upstream heading-level patterns fail with `E866: (NFA regexp) Misplaced =` and
-`^=` marks every table cell as a header.
-The heading-level patterns also take the spaces in front of an indented marker.
-The `{table}` key is colored above a CSV or TSV include and on a CSV or TSV fence
-opener.
+One delta in `highlights.scm`, recorded in `tools/query-deltas/highlights.scm.diff`:
+the heading-level patterns also take the spaces in front of an indented marker.
 
 `install_revision` (below) is pinned to the tree-sitter-carve release tag
 these were copied from, so `:TSInstall carve` compiles a grammar that matches
@@ -371,7 +365,8 @@ a stale one matches its own queries perfectly. `tests/run-nvim-injection-tests.s
 runs `injections.scm` inside Neovim (`NVIM_BIN` picks the binary) and
 compiles every bundled query against the pinned parser, and
 `tests/run-nvim-highlight-captures.sh` checks what `highlights.scm` captures
-there: heading levels, table header and data cells, and opener attributes.
+there: heading levels, table header and data cells, signs, and the attribute
+blocks of openers, table rows and inline elements.
 `tests/run-install-info-build.sh`
 compiles the grammar from exactly the `install_info.files` list that
 `:TSInstall carve` uses and loads the result, so a missing source file fails CI.
@@ -403,6 +398,8 @@ source change; these are the ones the highlighting shows:
 ```sh
 npm i -g @markup-carve/carve@^0.2
 ```
+
+The Carve CLI 0.2.4 needs Node.js 20.19 or later.
 
 The language server for 0.2 is carve-lsp 0.2
 (`npm i -g @markup-carve/carve-lsp@^0.2`).

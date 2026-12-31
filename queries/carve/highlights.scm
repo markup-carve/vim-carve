@@ -99,15 +99,20 @@
   "+" @operator)
 
 ; A native header cell is spelled `|=`, with no separator row, so the grammar
-; leaves it a plain `table_cell`. The cell starts right after the pipe.
-; Before any other character the `=` is text, as in `|=SUM(A1)|`.
-((table_cell) @markup.heading
-  (#match? @markup.heading "^[=]([ \t{<>?~]|$)"))
+; leaves it a plain `table_cell`. The cell starts right after the pipe, and an
+; `=` in front of any other character is text (`|=SUM(A1)|`).
+; A continuation row reads no cell prefix (C2-B-185).
+([
+  (table_row (table_cell) @markup.heading)
+  (table_header (table_cell) @markup.heading)
+]
+  (#match? @markup.heading "^[=]([ \\t{<>?~]|$)"))
 
-((table_cell
-  .
-  "=" @operator) @_cell
-  (#match? @_cell "^[=]([ \t{<>?~]|$)"))
+([
+  (table_row (table_cell . "=" @operator) @_cell)
+  (table_header (table_cell . "=" @operator) @_cell)
+]
+  (#match? @_cell "^[=]([ \\t{<>?~]|$)"))
 
 ; The cell's own attribute block, alignment included (`|{.x}`, `|={>}`).
 (table_cell_attributes) @attribute
@@ -175,6 +180,7 @@
   (en_dash)
   (em_dash)
   (quotation_marks)
+  (typographic_sign)
 ] @string.special
 
 ; Only a complete C2-I-115 arrow or C2-I-117 sign is smart punctuation.
@@ -342,6 +348,13 @@
 
 ; The attribute run that ends a fence or div opener (C2-B-254).
 (opener_attributes
+  [
+    "{"
+    "}"
+  ] @punctuation.bracket)
+
+; The attribute run behind a row's closing pipe (C2-B-167).
+(table_row_attributes
   [
     "{"
     "}"

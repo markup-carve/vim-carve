@@ -213,7 +213,15 @@ run_case 'a table key on a csv fence opener' \
   $'```csv {table}\na,b\n```\n' 0 8 attribute.builtin 13
 run_case 'a table key on another fence opener' \
   $'```js {table}\nx\n```\n' 0 7 property 12
-checks=32
+
+# Nodes of tree-sitter-carve 0.2.3; an older pin rejects the whole query.
+run_case 'a (tm) sign' $'a (tm) b\n' 0 2 string.special 6
+run_case 'a +- sign' $'1 +- 2\n' 0 2 string.special 4
+run_case 'a row attribute class' $'| a |{.r #i}\n' 0 6 type 8
+run_case 'a row attribute id' $'| a |{.r #i}\n' 0 9 tag 11
+run_case 'an attribute class behind strong text' $'*s*{.a}\n' 0 4 type 6
+run_case 'an attribute class behind a link' $'[l](u){.a}\n' 0 7 type 9
+checks=38
 
 if ((${#fails[@]})); then
   printf 'tree-sitter capture failures:\n'

@@ -8,7 +8,7 @@ Releases before 0.1.6 are described on the
 
 ## [Unreleased]
 
-## [0.2.3] - 2026-12-30
+## [0.2.3] - 2026-12-31
 
 ### Fixes
 
@@ -30,6 +30,7 @@ Releases before 0.1.6 are described on the
 - Quote markers, the `:` below a term, the `+` of a continued table row, span marks and span brackets have their own colors, and so do attribute blocks in every place Carve accepts them (#148).
 - Italic text is visible in color schemes that define no `Italic` group (#148).
 - Neovim colors the `{table}` key above an include and on a CSV or TSV fence opener as a reserved key (#147).
+- The Neovim parser pin moves to tree-sitter-carve 0.2.3, which colors attributes behind inline elements and table rows, and the signs `(tm)` and `+-`. Run `:TSInstall carve` again and restart Neovim (#151).
 
 **Full Changelog**: https://github.com/markup-carve/vim-carve/compare/0.2.2...0.2.3
 
