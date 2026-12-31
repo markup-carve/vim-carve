@@ -76,13 +76,16 @@ from 0.1.
   it or on its left. In the first column, the first row or the first row of the
   body it is text. The number of cells in the row above is not compared. In a
   table cell with more than 200 stars, slashes or code spans the emphasis stays
-  plain, which keeps long rows fast.
-- After a jump the highlighting is worked out from 500 lines above the screen.
+  plain, which keeps long rows fast. In a row of 5,000 bytes or more, a `^` always has
+  the span mark color.
+- After a jump the highlighting is worked out from about 75 lines above the
+  screen, which keeps jumps in large files fast.
   Inside a longer code block, the fences further down show that the text is code.
   It then has the plain code color, without the colors of its language, and a
-  caption directly below it stays uncolored. Three cases are not recognized: a
-  long comment block, a code block that goes on for more than 200,000 characters,
-  and the last code block of a file if a blank line stands in front of its closing
+  caption directly below it stays uncolored. Not recognized are a comment, metadata or
+  line block that began further up, a code block that goes on for more than 200,000
+  characters (in a quote: 500 lines, or a quote more than three levels deep), and the
+  last code block of a file or quote if a blank line stands in front of its closing
   fence. Run `:syntax sync fromstart` for exact colors.
 - `commentstring=%% %s` and a minimal list/quote indent for new lines. `=` leaves
   existing lines as they are, because indentation is structure in Carve.
@@ -262,8 +265,12 @@ the result next to it with a `.crv` extension (`notes.md` becomes `notes.crv`),
 then opens it.
 
 - Without an argument it converts the current buffer's file.
+- A file name is taken literally: `%`, `#`, `*` and `$NAME` have no special meaning.
+  Only a leading `~/` stands for the home folder.
 - The source format follows the extension (`.md`, `.markdown`, `.html`,
   `.htm`, `.djot`, `.bbcode` and a few more); for anything else it asks.
+  Markdown is read as GitHub writes it (`--from gfm`), with tables, task lists,
+  footnotes and alerts.
 - If the `.crv` file already exists it asks before overwriting;
   `:CarveImport!` overwrites without asking.
 - When the CLI fails or prints nothing, the error is shown as a message and
@@ -274,7 +281,7 @@ if it is not on `PATH` as `carve`; a list is accepted too, for a command that
 takes arguments of its own. From Lua:
 
 ```lua
-require('carve.import').import('notes.md', { format = 'markdown', force = true })
+require('carve.import').import('notes.md', { format = 'gfm', force = true })
 ```
 
 ## Tree-sitter (Neovim)

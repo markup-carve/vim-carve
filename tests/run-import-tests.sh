@@ -49,7 +49,7 @@ vim.notify = function(msg) table.insert(notes, msg) end
 
 assert(import.target_for('/a/b/readme.md') == '/a/b/readme.crv')
 assert(import.target_for('/a/page.v2.html') == '/a/page.v2.crv')
-assert(import.format_for('x.MD') == 'markdown')
+assert(import.format_for('x.MD') == 'gfm')
 assert(import.format_for('x.htm') == 'html')
 assert(import.format_for('x.djot') == 'djot')
 assert(import.format_for('x.bbcode') == 'bbcode')
@@ -59,7 +59,7 @@ assert(import.format_for('Makefile') == nil)
 vim.g.carve_command = '${WORK}/ok'
 local target = import.import('${WORK}/doc.md')
 assert(target == '${WORK}/doc.crv', 'target: ' .. tostring(target))
-assert(read(target) == 'import --from markdown\n*bold*\n', 'content: ' .. read(target))
+assert(read(target) == 'import --from gfm\n*bold*\n', 'content: ' .. read(target))
 assert(vim.api.nvim_buf_get_name(0) == target, 'the result was not opened')
 
 vim.fn.confirm = function() return 2 end
@@ -74,7 +74,7 @@ vim.g.carve_command = { '${WORK}/bad' }
 local failed, reason = import.import('${WORK}/doc.md', { force = true, open = false })
 assert(failed == nil and reason:match('exit 2') and reason:match('cannot read'), tostring(reason))
 assert(#notes > 0, 'the CLI error was not reported')
-assert(read('${WORK}/doc.crv') == 'import --from markdown\n*bold*\n', 'a failed run clobbered the target')
+assert(read('${WORK}/doc.crv') == 'import --from gfm\n*bold*\n', 'a failed run clobbered the target')
 
 vim.g.carve_command = '${WORK}/argv'
 assert(import.import('${WORK}/my notes.md', { open = false }) == '${WORK}/my notes.crv')
@@ -169,6 +169,77 @@ import.import('${WORK}/late.html', { force = true })
 assert(vim.api.nvim_buf_get_lines(early, 0, 1, false)[1] == 'typed', 'unsaved edits were discarded')
 
 assert(vim.fn.exists(':CarveImport') == 2, ':CarveImport is not defined')
+
+-- Every way to name a file takes special characters literally.
+vim.cmd('silent %bwipeout!')
+vim.g.carve_command = '${WORK}/argv'
+local tick = string.char(96)
+local dir = '${WORK}/names'
+vim.fn.mkdir(dir .. '/sub dir', 'p')
+vim.cmd('cd ' .. dir)
+local names = {
+  tick .. 'touch MARKER' .. tick .. '.md', '\$(touch MARKER).md', 'a;touch MARKER;.md', "it's \"q\".md",
+  '%.md', '#.md', '!.md', 'a!b%c#d.md', 'two  words.md', '-o.md', '+x.md', '~t.md', '\$HOME.md', '*.md', '[a].md', '{a,b}.md',
+  'a|b.md', 'sub dir/' .. tick .. 'touch MARKER' .. tick .. '.md', 'back\\\\slash.md',
+}
+local function clean(name)
+  assert(vim.fn.filereadable('MARKER') == 0, 'the name was run: ' .. name)
+  assert(vim.fn.filereadable('sub dir/MARKER') == 0, 'the name was run: ' .. name)
+end
+for _, name in ipairs(names) do
+  local f = assert(io.open(dir .. '/' .. name, 'w'))
+  f:write('x\n')
+  f:close()
+end
+for _, name in ipairs(names) do
+  local crv = dir .. '/' .. name:gsub('md\$', 'crv')
+  local want = '4 [' .. dir .. '/' .. name .. ']\n'
+  local function check(how)
+    clean(how .. ' ' .. name)
+    assert(vim.fn.filereadable(crv) == 1, how .. ': not written: ' .. name .. ' ' .. (notes[#notes] or ''))
+    assert(read(crv) == want, how .. ': ' .. read(crv))
+    assert(vim.api.nvim_buf_get_name(0) == crv, how .. ': opened ' .. vim.api.nvim_buf_get_name(0))
+    os.remove(crv)
+    vim.cmd('silent %bwipeout!')
+  end
+  vim.cmd('CarveImport! ' .. name)
+  check('typed')
+  vim.cmd('CarveImport! ' .. dir .. '/' .. name)
+  check('typed with its folder')
+  -- Complete from all but the last three characters.
+  local lead = name:sub(1, -4)
+  local list = vim.fn.getcompletion('CarveImport! ' .. lead, 'cmdline')
+  clean('completed ' .. name)
+  local tail = lead:match('%S*\$')
+  assert(vim.tbl_contains(list, tail .. '.md'), 'completion of ' .. lead .. ': ' .. vim.inspect(list))
+  import.import(name, { force = true })
+  check('from Lua')
+  vim.cmd('edit ' .. vim.fn.fnameescape(dir .. '/' .. name))
+  vim.cmd('CarveImport!')
+  check('current buffer')
+end
+-- A name escaped the way the command line does it, and the home folder.
+vim.cmd('CarveImport! two\\\\ \\\\ words.md')
+assert(read(dir .. '/two  words.crv') == '4 [' .. dir .. '/two  words.md]\n')
+vim.env.HOME = dir
+vim.cmd('CarveImport! ~/%.md')
+assert(read(dir .. '/%.crv') == '4 [' .. dir .. '/%.md]\n')
+assert(vim.deep_equal(vim.fn.getcompletion('CarveImport ~/sub', 'cmdline'), { '~/sub dir/' }))
+assert(vim.deep_equal(vim.fn.getcompletion('CarveImport sub\\\\ dir/' .. tick, 'cmdline'), { 'sub dir/' .. names[1] }))
+for _, name in ipairs({ 'sub dir/my file.md', 'CarveImport file.md', 'file.md' }) do
+  assert(io.open(dir .. '/' .. name, 'w')):close()
+end
+assert(vim.deep_equal(vim.fn.getcompletion('CarveImport sub dir/my\\\\ f', 'cmdline'), { 'dir/my file.md' }))
+assert(vim.deep_equal(vim.fn.getcompletion('CarveImport CarveImport\\\\ f', 'cmdline'), { 'CarveImport file.md' }))
+-- A name that starts with a space must not become the one without it.
+for _, name in ipairs({ ' book.md', 'book.md' }) do
+  assert(io.open(dir .. '/' .. name, 'w')):close()
+end
+local all = vim.fn.getcompletion('CarveImport ', 'cmdline')
+assert(vim.tbl_contains(all, './ book.md') and not vim.tbl_contains(all, ' book.md'), vim.inspect(all))
+vim.g.carve_command = '${WORK}/ok'
+vim.cmd('CarveImport! ./ book.md')
+assert(vim.fn.filereadable(dir .. '/ book.crv') == 1 and vim.fn.filereadable(dir .. '/book.crv') == 0)
 print('import tests ok')
 LUA
 

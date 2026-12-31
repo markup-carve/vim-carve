@@ -24,7 +24,7 @@ fi
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "${WORK}"' EXIT
-printf '# Hello *world*\n' > "${WORK}/doc.md"
+printf '# Hello *world*\n\n| a | b |\n|---|---|\n| 1 | 2 |\n' > "${WORK}/doc.md"
 
 cat > "${WORK}/test.lua" <<LUA
 local import = require('carve.import')
@@ -33,7 +33,7 @@ assert(target == '${WORK}/doc.crv', tostring(target))
 local f = assert(io.open(target))
 local got = f:read('*a')
 f:close()
-assert(got == '= Hello /world/\n', got)
+assert(got == '= Hello /world/\n\n|= a |= b |\n| 1 | 2 |\n', got)
 print('cli import ok')
 LUA
 

@@ -13,20 +13,21 @@ Releases before 0.1.6 are described on the
 ### Fixes
 
 - `gg=G` keeps the indentation of list items, code blocks and frontmatter instead of nesting items into each other (#132).
+- `:CarveImport` takes file names with special characters literally, also from completion. `%`, `#` and `$NAME` are no longer expanded, a leading `~/` still is (#152).
 - `:CarveImport` no longer overwrites a file named like its temporary file, and unsaved changes in a buffer with a similar name no longer block an import (#135).
 - `g:carve_folding` folds sections with `=` headings too (#134).
 - Neovim below 0.10 no longer injects Carve into raw inline `{=carve}`, and a buffer without a name does not start the language server outside a project when `single_file_support` is off (#133).
-- Code fences, comments and line blocks close where Carve closes them, also behind list markers, `:` descriptions, footnote labels and in quotes. A wrong closer no longer colors the rest of the file (#136, #146, #150).
-- Code, math and raw inline spans close at a backtick run of the same length, and a `$$` without a closer stays within its paragraph (#137).
-- Table rows with attributes or a comment behind the last pipe are rows again, and styles stay in their cell. `|=` marks a header only where Carve reads one, and a `^` or `<` that joins no cell is text (#138, #150).
+- Code fences, comments and line blocks close where Carve closes them, also behind list markers, `:` descriptions, footnote labels and in quotes. A wrong closer no longer colors the rest of the file (#136, #142, #146, #150).
+- Code, math and raw inline spans close at a backtick run of the same length, and a `$$` without a closer stays within its paragraph (#137, #141).
+- Table rows with attributes or a comment behind the last pipe are rows again, and styles stay in their cell. `|=` marks a header only where Carve reads one, and a `^` or `<` that joins no cell is text (#138, #143, #150).
 - Ordered markers and task boxes are recognized by the same rules as in Carve, so `A. Smith` is text and `a. item` a list (#139).
 - A heading directly below an include or a run of attribute blocks is colored (#140).
-- Long lines no longer stop with `E363`, and table rows with hundreds of backticks or stars no longer hold up the editor (#141, #142, #143).
 - After a jump into a code block of more than a thousand lines, the text below the block keeps its colors (#146).
 - Tags and mentions are colored behind any sign that is not a letter or digit, and not inside literal text or attribute values (#150).
 
 ### Improvements
 
+- `:CarveImport` reads Markdown with the GitHub additions, so pipe tables, task lists, footnotes and alerts arrive as such instead of as text (#152).
 - Quote markers, the `:` below a term, the `+` of a continued table row, span marks and span brackets have their own colors, and so do attribute blocks in every place Carve accepts them (#148).
 - Italic text is visible in color schemes that define no `Italic` group (#148).
 - Neovim colors the `{table}` key above an include and on a CSV or TSV fence opener as a reserved key (#147).

@@ -359,6 +359,69 @@ endfor
 " The sync rules of the included languages do not apply.
 call assert_notmatch('C-style', execute('syntax sync'))
 
+" The same in a quote.
+let quoted = repeat(['> text'], 180)
+for opener in ['> ```js', '> ```', '> > ```js']
+  let mark = matchstr(opener, '^[> ]*')
+  let block = [opener] + map(copy(quoted), 'mark . "x"') + [mark . '```', mark, mark . '# H', '', '# H']
+  call s:jump(block, {182: 'carveCodeFence', 186: 'carveHeading1'})
+  call s:jump(block + ['> ```js', '> x', '> ```'], {181: 'carveQuotePrefix', 186: 'carveHeading1'})
+  silent %delete _
+  call setline(1, block)
+  setlocal syntax=carve
+  call assert_equal(['carveQuotedCodeBlock', 'carveQuotedHeading'],
+        \ [synIDattr(synID(181, len(mark) + 1, 1), 'name'), synIDattr(synID(184, len(mark) + 1, 1), 'name')])
+endfor
+for below in [['> ```', '> x', '> ```'], ['> ```js', '> x', '> ```'], ['>', '> ```', '> x'], ['> a ``` b'], ['', '```', 'x', '```']]
+  silent %delete _
+  call setline(1, quoted + ['>', '> # H', '>'] + below)
+  setlocal syntax=carve
+  call assert_equal('carveQuotedHeading', synIDattr(synID(182, 3, 1), 'name'), string(below))
+endfor
+
+" A code block around a quote wins. A list item opens a fence as well. A line of code may
+" end in `>`, a longer fence holds shorter ones, and depth and spacing of the markers count.
+call s:jump(['```md'] + quoted + ['> ```', 'x', '```', '# H'], {185: 'carveHeading1'})
+let head = ['>', '> # H', '>']
+for [above, below] in [[quoted, ['> - ```js', '>   x', '>   ```']], [quoted, ['> x', '>> ```']],
+      \ [['> ```html'] + quoted + ['> </div>', '> ```'], []],
+      \ [['> ````md'] + quoted + ['> ```js', '> x', '> ```', '> ````'], []],
+      \ [['> ```'] + quoted + ['> > ```', '> x', '> ```'], []]]
+  silent %delete _
+  call setline(1, above + head + below)
+  setlocal syntax=carve
+  call assert_equal('carveQuotedHeading', synIDattr(synID(len(above) + 2, 3, 1), 'name'), string([above[0], below]))
+endfor
+
+" The language keeps its colors when its opener is up to 75 lines above the screen.
+call s:jump(text + ['```csv'] + repeat(['a,b'], 110) + ['```'], {3050: 'carveCsvField'})
+
+" A jump costs the same in a file of any length. It must stay below 'redrawtime',
+" or Vim switches the highlighting off. Compared are sizes, not seconds.
+function! s:cost(lines) abort
+  let best = 1.0e9
+  for run in range(3)
+    silent %delete _
+    call setline(1, a:lines)
+    setlocal syntax=carve
+    let start = reltime()
+    for lnum in range(line('$') - 40, line('$'))
+      call synID(lnum, 1, 1)
+      call synID(lnum, col([lnum, '$']) - 1, 1)
+    endfor
+    let best = min([float2nr(best * 1.0e6), float2nr(reltimefloat(reltime(start)) * 1.0e6)]) / 1.0e6
+  endfor
+  return best
+endfunction
+let row = '| some *bold* | text /it/ | `code` | a [l](u) | b *c* | plain |'
+for [kind, unit] in [['table', [row]], ['prose', [repeat('some *plain* words and /more/ of them ', 12), '']],
+      \ ['list', ['- item *a*', '  - item `b` /c/']], ['code', ['let a = "x" // *b*']]]
+  let edge = kind ==# 'code' ? ['```js'] : []
+  let small = s:cost(edge + repeat(unit, 160 / len(unit)))
+  let large = s:cost(edge + repeat(unit, 3000 / len(unit)))
+  call assert_true(large < 2.5 * small, printf('%s: %.3f s for a jump in 3000 lines, %.3f s in 160', kind, large, small))
+endfor
+
 let g:carve_fenced_languages = ['xml']
 setlocal syntax=carve
 call s:check(['```xml', '<![CDATA[', 'Hello > world', ']]>', '```', '# Title'],

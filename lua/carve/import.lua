@@ -2,11 +2,13 @@
 -- file with `carve import`, then open it.
 
 local M = {}
+local uv = vim.uv or vim.loop
 
 M.formats = {
-  md = 'markdown',
-  markdown = 'markdown',
-  mdown = 'markdown',
+  -- Plain `markdown` has no tables, task lists or footnotes.
+  md = 'gfm',
+  markdown = 'gfm',
+  mdown = 'gfm',
   html = 'html',
   htm = 'html',
   djot = 'djot',
@@ -23,6 +25,75 @@ end
 function M.target_for(path)
   local stem = path:match('^(.*)%.[^./\\]+$') or path
   return stem .. '.crv'
+end
+
+-- The absolute path of a file name. Only a leading `~/` is expanded.
+local function absolute(name)
+  if name:sub(1, 2) == '~/' then
+    name = vim.fn.expand('~') .. name:sub(2)
+  elseif name:sub(1, 1) == '~' then
+    name = vim.fn.getcwd() .. '/' .. name
+  end
+  return vim.fn.fnamemodify(name, ':p')
+end
+
+local function unescape(name)
+  return (name:gsub('\\(.)', '%1'))
+end
+
+-- The file named in the argument of :CarveImport. A name escaped for the command
+-- line (`my\ notes.md`) is found when no file has the name as typed.
+function M.typed(name)
+  local plain = absolute(unescape(name))
+  if vim.fn.filereadable(absolute(name)) ~= 1 and vim.fn.filereadable(plain) == 1 then
+    return plain
+  end
+  return absolute(name)
+end
+
+-- The paths that start with `typed`, folders with a slash behind them.
+local function matches(typed)
+  -- On Windows a backslash separates folders, elsewhere it is part of the name.
+  local split = vim.fn.has('win32') == 1 and '^(.*[/\\])([^/\\]*)$' or '^(.*/)([^/]*)$'
+  local dir, base = typed:match(split)
+  dir, base = dir or '', base or typed
+  local found = {}
+  local handle = uv.fs_scandir(dir == '' and '.' or absolute(dir))
+  while handle do
+    local name = uv.fs_scandir_next(handle)
+    if not name then
+      break
+    end
+    if vim.startswith(name, base) and (base ~= '' or name:sub(1, 1) ~= '.') then
+      local stat = uv.fs_stat(absolute(dir .. name))
+      table.insert(found, dir .. name .. (stat and stat.type == 'directory' and '/' or ''))
+    end
+  end
+  table.sort(found)
+  return found
+end
+
+-- Completion for :CarveImport. Neovim's own file completion expands special
+-- characters in a name. `lead` starts at the last space, and only it is replaced.
+function M.complete(lead, line, pos)
+  local typed = line:sub(1, pos):match('CarveI%a*!?%s+(.*)$') or lead
+  local before = typed:sub(1, #typed - #lead)
+  local found = matches(typed)
+  local escaped = false
+  -- As in M.typed(), an escaped name counts when nothing has it as typed.
+  if #found == 0 and typed:find('\\', 1, true) then
+    found = matches(unescape(typed))
+    escaped = before:find('\\', 1, true) ~= nil
+    before = unescape(before)
+  end
+  return vim.tbl_map(function(path)
+    -- Neovim drops a space in front of the argument.
+    if before == '' and path:find('^%s') then
+      path = './' .. path
+    end
+    path = path:sub(#before + 1)
+    return escaped and path:gsub('\\', '\\\\') or path
+  end, found)
 end
 
 -- vim.g.carve_command may be a string or a list, e.g. { 'npx', '-y', '@markup-carve/carve' }.
@@ -57,8 +128,6 @@ local function fail(msg)
   vim.notify('CarveImport: ' .. msg, vim.log.levels.ERROR)
   return nil, msg
 end
-
-local uv = vim.uv or vim.loop
 
 -- The buffer that shows `path`, or nil. bufnr() would also take the path as a
 -- pattern and return `a.crv.bak` for `a.crv`; bufadd() returns the buffer that
@@ -120,7 +189,7 @@ function M.import(file, opts)
   if file == '' then
     return fail('no file given and the buffer has no name')
   end
-  file = vim.fn.fnamemodify(file, ':p')
+  file = absolute(file)
   if vim.fn.filereadable(file) ~= 1 then
     return fail('cannot read ' .. file)
   end

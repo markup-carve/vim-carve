@@ -16,6 +16,11 @@ set cpo&vim
 
 syntax spell toplevel
 
+" Vim takes memory for a match by the size of the pattern. glibc gives it back to the
+" system after each match, which makes the large patterns below up to ten times slower,
+" unless the process has freed a bigger block before. This match is that block.
+call match('', '\%#=2' . repeat('[a-c]\@=\|', 2000) . 'x')
+
 " ---------------------------------------------------------------------------
 " Comments: %% line, text %% trailing, and %%% ... %%% fenced block.
 " ---------------------------------------------------------------------------
@@ -154,7 +159,7 @@ syntax match carveBlockquote /^[ \t]*>\( \|$\).*$/ contains=carveQuotedTable,car
 " Below a line of text the marker is mostly text, so it and its blocks stay plain there.
 " The same goes for an indented one below a term.
 let s:not_text = '\%(' . s:item_text . '*' . s:text . '.*\n\)\@<!'
-execute 'syntax match carveBlockquote /^\%([ \t]*>\)\@=' . s:not_text . '\%(\%(^:: .*\n\)\@<=[ \t]\)\@![ \t]*>\( \|$\).*$/'
+execute 'syntax match carveBlockquote /\%#=1^\%([ \t]*>\)\@=' . s:not_text . '\%(\%(^:: .*\n\)\@<=[ \t]\)\@![ \t]*>\( \|$\).*$/'
       \ . ' contains=carveQuotePrefix,@carveQuoted,@carveInline,carveLineVerbatim,carveTrailingComment,@Spell nextgroup=carveCaption skipnl'
 execute 'syntax match carveQuoteBelowHeading contained /^>\( \|$\).*$/'
       \ . ' contains=carveQuotePrefix,@carveQuoted,@carveInline,carveLineVerbatim,carveTrailingComment,@Spell nextgroup=carveCaption skipnl'
@@ -170,7 +175,7 @@ let s:quoted = '\%(^\%([ \t]*>\%( \|$\)\)\+[ \t]*\)\@<='
 let s:quoted_open = s:quoted . '\%(^[ \t]*\%(> \)\+' . s:text . '.*\n[ \t>]*\)\@<!'
 let s:quoted_block = s:quoted . '\%(^[ \t]*\%(' . s:fence_lead . '*> \)\+' . s:fence_lead . '*' . s:text . '.*\n[ \t>]*\)\@<!'
 execute 'syntax match carveQuotedHeading /[#=]\@=' . s:quoted_block . '\%(#\{1,6}\|=\{1,6}\) \+\S.*$/ contained contains=@carveInline,carveLineVerbatim,carveTrailingComment,@Spell'
-execute 'syntax match carveQuotedListMarker /[-*.[:alnum:]]\@=' . s:quoted_open . s:marker . '\ze \+\S/ contained nextgroup=carveQuotedTaskMark,@carveBehindMarker skipwhite'
+execute 'syntax match carveQuotedListMarker /\%#=1[ \t]\@1<=[-*.[:alnum:]]\@=' . s:quoted_open . s:marker . '\ze \+\S/ contained nextgroup=carveQuotedTaskMark,@carveBehindMarker skipwhite'
 execute 'syntax match carveQuotedTaskMark /\%(\S \|' . s:marker_two . '  \)\@60<=\[[ xX\-_\/!>?]\]\ze \+[ \t]*\S/ contained nextgroup=@carveBehindMarker skipwhite'
 execute 'syntax match carveQuotedDefTerm /:\@=' . s:quoted_block . ':: \+\S.*$/ contained contains=@carveInline,carveTrailingComment,@Spell'
 execute 'syntax match carveQuotedTable /' . s:quoted . s:row . '/ contained contains=carveTableSep,carveTableHeader,carveTableCellAttr,carveTableText,carveTableComment,carveTableSpan,@carveInlineRow,@Spell'
@@ -206,7 +211,7 @@ execute 'syntax match carveListTask /^\s*\%(' . s:marker_one . ' \|' . s:marker_
 for [s:group, s:pattern] in [['carveListBullet', '[-*]' . s:marker_attr . ' \+\S\@=/me=e-1'],
       \ ['carveListNumber', '[-*]\@!' . s:marker . ' \+\S\@=/me=e-1'],
       \ ['carveListTask', '\%(' . s:marker_one . ' \|' . s:marker_two . '  \)\[[ xX\-_\/!>?]\]\ze \+[ \t]*\S/']]
-  execute 'syntax match carveBehind' . s:group[5:] . ' /' . s:pattern . ' contained'
+  execute 'syntax match carveBehind' . s:group[5:] . ' /\%#=1[ \t]\@1<=' . s:pattern . ' contained'
         \ . ' contains=carveInlineAttr,carveTaskMark nextgroup=@carveBehindMarker skipwhite'
 endfor
 unlet s:group s:pattern
@@ -364,8 +369,9 @@ execute 'syntax match carveTableSpan /\%([<^]\s*|\)\@=' . s:cell_lead . '\@200<=
 execute 'syntax match carveTableNoSpan /\%(\^\s*|\)\@=' . s:cell_lead . '\@200<=\^/ contained transparent contains=NONE'
 let s:table_lead = '^[ \t]*\%(\%(> \|' . s:fence_lead . '\|: \+\|\[\^[^]]\+\]: \+\)[ \t]*\)*'
 let s:head_row = '\%(|=[ \t{<>?~|]\@=\%(' . s:cell_step . '\)*\)\+|\s*'
-let s:first_row = '\%(\%(' . s:table_lead . '\%([|+].*|.*\|%%%\@!.*\)\n[ \t>]*\)\@<!\|\%(' . s:table_lead . s:head_row . '\n[ \t>]*\)\@<=\%(' . s:head_row . '$\)\@!\)'
-" The NFA engine misses a row behind this check.
+let s:first_row = '\%(.\{5000}\)\@!\%(\%(' . s:table_lead . '\%([|+].*|.*\|%%%\@!.*\)\n[ \t>]*\)\@<!\|\%(' . s:table_lead . s:head_row . '\n[ \t>]*\)\@<=\%(' . s:head_row . '$\)\@!\)'
+" The NFA engine misses a row behind this check. The other one runs out of memory (E363)
+" on rows of a few thousand cells, so a longer line takes the general rule.
 let s:row_groups = ' contains=carveTableSep,carveTableHeader,carveTableCellAttr,carveTableText,carveTableComment,carveTableSpan,@carveInlineRow,@Spell'
 let s:first_groups = substitute(s:row_groups, 'carveTableSpan', '&,carveTableNoSpan', '')
 let s:row_next = ' nextgroup=carveCaption,carveTableRowContinuation skipnl'
@@ -637,7 +643,7 @@ syntax match carveCallout /<\d\+>/
 " A name holds an ASCII letter: `#123` and `@5` are text (carve#4809).
 " It starts behind anything but a letter or a digit, and none may follow it.
 for [s:group, s:sigil] in [['carveMention', '@'], ['carveTag', '#']]
-  execute 'syntax match ' . s:group . ' /\%#=2' . s:sigil . '\@=' . s:wordch . '\@1<!' . s:sigil
+  execute 'syntax match ' . s:group . ' /\%#=2' . s:sigil . '\%(' . s:wordch . s:sigil . '\)\@5<!'
         \ . '\%([[:alnum:]_-]*\a\)\@=\%([[:alnum:]_][[:alnum:]_-]*\)\@>' . s:word_after . '\@!/'
 endfor
 unlet s:group s:sigil
@@ -702,11 +708,11 @@ syntax match carveSymbol  /\%(^\|[[:blank:]([]\)\@1<=:[[:alnum:]+-][[:alnum:]_+-
 " Smart typography. The arrow match owns its complete sign run (C2-I-115).
 " A comparison is exact among < > = !, while adjacent hyphens are allowed
 " (C2-I-117). The run boundaries keep a rejected long shaft as text.
-syntax match carveTypography /\%([<>=!-]\)\@<!\%(<--->\|<-->\|<---\|<--\|--->\|-->\|<===>\|<==>\|<===\|<==\|===>\|==>\)\%([<>=!-]\)\@!/
-syntax match carveTypography /\%([<>=!]\)\@<!\%(!=\|<=\|>=\)\%([<>=!]\)\@!/
+syntax match carveTypography /\%#=1[<=-]\@=[<>=!-]\@1<!\%(<--->\|<-->\|<---\|<--\|--->\|-->\|<===>\|<==>\|<===\|<==\|===>\|==>\)\%([<>=!-]\)\@!/
+syntax match carveTypography /\%#=1[!<>]\@=[<>=!]\@1<!\%(!=\|<=\|>=\)\%([<>=!]\)\@!/
 syntax match carveTypography /{--}\|\.\.\.\|\%(+\)\@<!+-\%([+-]\)\@!\|(tm)/
 " Hyphen runs are dashes only when they are not attached to an angle bracket.
-syntax match carveTypography /\%(<\)\@<!\%(-\)\@<!-\{2,}\%([->]\)\@!/
+syntax match carveTypography /-\@=[<-]\@1<!-\{2,}\%([->]\)\@!/
 
 " CriticMarkup: {+ins+} {-del-} {#comment#}
 syntax region carveCriticIns matchgroup=carveCriticDelim start=/{+/ end=/+}/ oneline keepend nextgroup=carveElementAttr
@@ -807,9 +813,9 @@ endfor
 
 " Indented blocks that only open inside a list item: at the top level an
 " indented `# H` is prose.
-execute 'syntax match carveListHeading /^\%([ \t]\+[#=]\)\@=' . s:not_text . '[ \t]\+\%(#\{1,6}\|=\{1,6}\) \+\S.*$/ contained containedin=carveListDefRest,' . s:item_names
+execute 'syntax match carveListHeading /\%#=1^\%([ \t]\+[#=]\)\@=' . s:not_text . '[ \t]\+\%(#\{1,6}\|=\{1,6}\) \+\S.*$/ contained containedin=carveListDefRest,' . s:item_names
       \ . ' contains=@carveInline,carveTrailingComment,@Spell'
-execute 'syntax match carveListDefTerm /^\%([ \t]\+:\)\@=' . s:not_text . '[ \t]\+:: \+\S.*$/ contained containedin=' . s:item_names . ',carveListDefRest'
+execute 'syntax match carveListDefTerm /\%#=1^\%([ \t]\+:\)\@=' . s:not_text . '[ \t]\+:: \+\S.*$/ contained containedin=' . s:item_names . ',carveListDefRest'
       \ . ' contains=@carveInline,@Spell nextgroup=carveListDefTerm,carveListDefRest skipnl skipempty'
 execute 'syntax match carveListDefBody /^[ \t]\+: \+\S.*$/ contained containedin=' . s:item_names . ' contains=@carveInline,@Spell'
 " The rest of a list from its first description on. Each term leads to the next.
@@ -820,7 +826,7 @@ syntax region carveListDefRest contained transparent start=/^\z(\s\+\)\ze: \+\S/
       \ contains=TOP,carveParagraph,carveSnippetDef,carveCodeLines nextgroup=carveListDefTerm
 syntax match carveListDefBody /^[ \t]\+: \+\S.*$/ contained containedin=carveListDefRest contains=carveDefMarker,@carveInline,@Spell
 " The same in a quote, where every line has its own prefix.
-execute 'syntax region carveQuotedDefList transparent start=/^\%([ \t]*>\)\@=\%(^[ \t]*\%(' . s:fence_lead . '*> \)\+' . s:fence_lead . '*' . s:text . '.*\n\)\@<!'
+execute 'syntax region carveQuotedDefList transparent start=/\%#=1^\%([ \t]*>\)\@=\%(^[ \t]*\%(' . s:fence_lead . '*> \)\+' . s:fence_lead . '*' . s:text . '.*\n\)\@<!'
       \ . '\ze\z([ \t]*>\%( >\)*\) :: \+\S/ end=/^\ze\%(\z1\%( \|$\)\|\s*\^ \)\@!/ end=/^\ze\z1 \%(::\= \)\@!\S/ contains=TOP'
 syntax match carveQuotedDefLine /^[ \t]*>\%( >\)* ::\= \+\S.*$/ contained containedin=carveQuotedDefList
       \ contains=carveQuotePrefix,carveQuotedDefMarker,carveQuotedDefTerm,@carveInline,carveTrailingComment,@Spell nextgroup=carveCaption skipnl
