@@ -294,7 +294,7 @@ unlet s:group s:char s:fence s:body s:tail
 " The engine reads 200 quote levels.
 syntax match carveQuotePrefix /^[ \t]*>\%( [ \t]*>\)\{,199}\%( \|$\)/ contained
 
-" A jump starts 112 lines above the screen (1.5 times minlines; a table of 600 rows is too
+" A jump starts 75 lines above the screen (1.5 times minlines; a table of 600 rows is too
 " slow for 'redrawtime' with 500), where a closer looks like an opener.
 " The fences below that line tell whether it is in a code block: an odd number
 " of bare ones in front of a sure opener (an info string, a list marker, a longer
@@ -304,7 +304,7 @@ syntax match carveQuotePrefix /^[ \t]*>\%( [ \t]*>\)\{,199}\%( \|$\)/ contained
 " search for the next fence ends after 200,000 characters to keep a jump fast.
 " The included languages bring sync rules of their own.
 syntax sync clear
-syntax sync minlines=75
+syntax sync minlines=50
 " A lone `+` reads the line below it, so an edit there redraws it too.
 syntax sync linebreaks=1
 syntax sync match carveSync groupthere NONE /^/
@@ -320,3 +320,14 @@ for [s:run, s:more] in [['```', ''], ['````', '`*']]
         \ . '\|\%(\S\s*\n\s*`\+\s*\)\@99<=' . s:pairs . '\%(' . s:fence . '\)\@!\)\)\@=/'
 endfor
 unlet s:lead s:run s:more s:fence s:is_bare s:bare s:pairs
+" The same in a quote, up to its end and 500 lines from one fence to the next.
+syntax region carveQuotedCodeBlock contained matchgroup=carveCodeFence start=/\%$x/
+      \ end=/^[ \t]*>[ \t>]*`\{3,}\s*$/ end=/^\%([ \t]*>\)\@!/ keepend contains=carveQuotePrefix,@NoSpell
+let s:tick = '[ \t]*>[ \t>]*`\{3,}'
+let s:eol = '\%(\n\|\%$\)'
+let s:lines = '\%(\%(\%(' . s:tick . '[^`]*\_$\)\@![ \t]*>.*' . s:eol . '\)\{,500}\)\@>'
+let s:bare = s:tick . '\s*' . s:eol
+let s:pairs = '\%(' . s:lines . s:bare . s:lines . s:bare . '\)\{,99}' . s:lines
+execute 'syntax sync match carveSync groupthere carveQuotedCodeBlock /\%#=1^[ \t]*>.*\n\%(' . s:lines . '\%('
+      \ . s:bare . s:pairs . s:tick . '\s*[^` \t]\|\%(>.*[^> \t]\s*\n\)\@<=' . s:bare . s:pairs . '\%([ \t]*>\)\@!\)\)\@=/'
+unlet s:tick s:eol s:lines s:bare s:pairs

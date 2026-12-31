@@ -225,6 +225,16 @@ vim.env.HOME = dir
 vim.cmd('CarveImport! ~/%.md')
 assert(read(dir .. '/%.crv') == '4 [' .. dir .. '/%.md]\n')
 assert(vim.deep_equal(vim.fn.getcompletion('CarveImport ~/sub', 'cmdline'), { '~/sub dir/' }))
+assert(vim.deep_equal(vim.fn.getcompletion('CarveImport sub\\\\ dir/' .. tick, 'cmdline'), { 'sub dir/' .. names[1] }))
+-- A name that starts with a space must not become the one without it.
+for _, name in ipairs({ ' book.md', 'book.md' }) do
+  assert(io.open(dir .. '/' .. name, 'w')):close()
+end
+local all = vim.fn.getcompletion('CarveImport ', 'cmdline')
+assert(vim.tbl_contains(all, './ book.md') and not vim.tbl_contains(all, ' book.md'), vim.inspect(all))
+vim.g.carve_command = '${WORK}/ok'
+vim.cmd('CarveImport! ./ book.md')
+assert(vim.fn.filereadable(dir .. '/ book.crv') == 1 and vim.fn.filereadable(dir .. '/book.crv') == 0)
 print('import tests ok')
 LUA
 

@@ -52,7 +52,9 @@ end
 function M.complete(lead, line, pos)
   local typed = line:sub(1, pos):match('CarveI%a*!?%s+(.*)$') or lead
   local before = typed:sub(1, #typed - #lead)
-  local dir, base = typed:match('^(.*/)([^/]*)$')
+  -- On Windows a backslash separates folders, elsewhere it is part of the name.
+  local split = vim.fn.has('win32') == 1 and '^(.*[/\\])([^/\\]*)$' or '^(.*/)([^/]*)$'
+  local dir, base = typed:match(split)
   dir, base = dir or '', base or typed
   local found = {}
   local handle = uv.fs_scandir(dir == '' and '.' or absolute(dir))
@@ -64,8 +66,15 @@ function M.complete(lead, line, pos)
     if vim.startswith(name, base) and (base ~= '' or name:sub(1, 1) ~= '.') then
       local path = dir .. name
       local stat = uv.fs_stat(absolute(path))
+      -- Neovim drops a space in front of the argument.
+      path = before == '' and path:gsub('^%s', './%0') or path
       table.insert(found, path:sub(#before + 1) .. (stat and stat.type == 'directory' and '/' or ''))
     end
+  end
+  -- As in M.typed(), an escaped name counts when nothing has it as typed.
+  if #found == 0 and before == '' and typed:find('\\') then
+    local plain = typed:gsub('\\(.)', '%1')
+    return plain ~= typed and M.complete(plain, plain, #plain) or found
   end
   table.sort(found)
   return found

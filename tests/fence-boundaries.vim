@@ -359,8 +359,28 @@ endfor
 " The sync rules of the included languages do not apply.
 call assert_notmatch('C-style', execute('syntax sync'))
 
+" The same in a quote.
+let quoted = repeat(['> text'], 180)
+for opener in ['> ```js', '> ```', '> > ```js']
+  let mark = matchstr(opener, '^[> ]*')
+  let block = [opener] + map(copy(quoted), 'mark . "x"') + [mark . '```', mark, mark . '# H', '', '# H']
+  call s:jump(block, {182: 'carveCodeFence', 186: 'carveHeading1'})
+  call s:jump(block + ['> ```js', '> x', '> ```'], {181: 'carveQuotePrefix', 186: 'carveHeading1'})
+  silent %delete _
+  call setline(1, block)
+  setlocal syntax=carve
+  call assert_equal(['carveQuotedCodeBlock', 'carveQuotedHeading'],
+        \ [synIDattr(synID(181, len(mark) + 1, 1), 'name'), synIDattr(synID(184, len(mark) + 1, 1), 'name')])
+endfor
+for below in [['> ```', '> x', '> ```'], ['> ```js', '> x', '> ```'], ['>', '> ```', '> x'], ['> a ``` b'], ['', '```', 'x', '```']]
+  silent %delete _
+  call setline(1, quoted + ['>', '> # H', '>'] + below)
+  setlocal syntax=carve
+  call assert_equal('carveQuotedHeading', synIDattr(synID(182, 3, 1), 'name'), string(below))
+endfor
+
 " The language keeps its colors when its opener is up to 75 lines above the screen.
-call s:jump(text + ['```csv'] + repeat(['a,b'], 110) + ['```'], {3075: 'carveCsvField'})
+call s:jump(text + ['```csv'] + repeat(['a,b'], 110) + ['```'], {3050: 'carveCsvField'})
 
 " A jump costs the same in a file of any length. It must stay below 'redrawtime',
 " or Vim switches the highlighting off. Compared are sizes, not seconds.

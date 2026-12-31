@@ -78,14 +78,14 @@ from 0.1.
   table cell with more than 200 stars, slashes or code spans the emphasis stays
   plain, which keeps long rows fast. In a row of 5,000 bytes or more, a `^` always has
   the span mark color.
-- After a jump the highlighting is worked out from about 110 lines above the
+- After a jump the highlighting is worked out from about 75 lines above the
   screen, which keeps jumps in large files fast.
   Inside a longer code block, the fences further down show that the text is code.
   It then has the plain code color, without the colors of its language, and a
-  caption directly below it stays uncolored. Three cases are not recognized: a
-  long comment block, a code block that goes on for more than 200,000 characters,
-  and the last code block of a file if a blank line stands in front of its closing
-  fence. Run `:syntax sync fromstart` for exact colors.
+  caption directly below it stays uncolored. Not recognized are a comment, metadata or
+  line block that began further up, a code block that goes on for more than 200,000
+  characters (500 lines in a quote), and the last code block of a file or quote if a
+  blank line stands in front of its closing fence. Run `:syntax sync fromstart` for exact colors.
 - `commentstring=%% %s` and a minimal list/quote indent for new lines. `=` leaves
   existing lines as they are, because indentation is structure in Carve.
 - Optional concealing (`let g:carve_conceal = 1`) and section folding
