@@ -308,6 +308,27 @@ syntax sync minlines=50
 " A lone `+` reads the line below it, so an edit there redraws it too.
 syntax sync linebreaks=1
 syntax sync match carveSync groupthere NONE /^/
+" The same in a quote of up to three levels, to its end and 500 lines from one fence
+" to the next. A code block around the quote wins, so its rules come after.
+let s:eol = '\%(\n\|\%$\)'
+" Vim allows ten `\{n,m}` groups in a pattern, so this is a short form of s:lead.
+let s:mark = '\%(\%([-*.:]\|\w\+[.)]\|\[[^]]*\]:\=\)\%({[^}]*}\)\= \+\)*'
+for s:depth in [3, 2, 1]
+  let s:quote = '[ \t]*>' . repeat(' [ \t]*>', s:depth - 1)
+  for [s:run, s:more] in [['```', ''], ['````', '`*']]
+    let s:open = s:quote . ' [ \t]*' . s:mark . s:run . '`*[^`]*' . s:eol
+    let s:bare = s:quote . '\%( [ \t]*\)\=' . s:run . s:more . '\s*' . s:eol
+    let s:lines = '\%(\%(\%(' . s:open . '\|' . s:bare . '\)\@!' . s:quote . '\%( .*\)\=' . s:eol . '\)\{,500}\)\@>'
+    let s:pairs = '\%(' . s:lines . s:bare . s:lines . s:bare . '\)\{,99}' . s:lines
+    execute 'syntax region carveQuotedCodeBlock contained matchgroup=carveCodeFence start=/\%$x/'
+          \ . ' end=/^' . s:quote . '\%( [ \t]*\)\=' . s:run . '`*\s*$/ end=/^\%(' . s:quote . '\%( \|$\)\)\@!/'
+          \ . ' keepend contains=carveQuotePrefix,@NoSpell'
+    execute 'syntax sync match carveSync groupthere carveQuotedCodeBlock /\%#=1^' . s:quote . '\%( .*\)\=\n\%(' . s:lines . '\%('
+          \ . s:bare . s:pairs . '\%(' . s:bare . '\)\@!' . s:open
+          \ . '\|\%(^' . s:quote . '\s*\n\)\@<!' . s:bare . s:pairs . '\%(' . s:quote . '\%( \|\_$\)\)\@!\)\)\@=/'
+  endfor
+endfor
+unlet s:depth s:quote s:open s:lines s:eol s:mark
 for [s:run, s:more] in [['```', ''], ['````', '`*']]
   let s:fence = '\%(\_.\{-,200000}' . s:run . '\%(^\s*' . s:lead . '*' . s:run . '\)\@99<=\%(`*[^`]*\_$\)\@=\)\@>'
   let s:is_bare = s:more . '\%(^\s*`\+\)\@99<=\s*\_$'
@@ -320,14 +341,3 @@ for [s:run, s:more] in [['```', ''], ['````', '`*']]
         \ . '\|\%(\S\s*\n\s*`\+\s*\)\@99<=' . s:pairs . '\%(' . s:fence . '\)\@!\)\)\@=/'
 endfor
 unlet s:lead s:run s:more s:fence s:is_bare s:bare s:pairs
-" The same in a quote, up to its end and 500 lines from one fence to the next.
-syntax region carveQuotedCodeBlock contained matchgroup=carveCodeFence start=/\%$x/
-      \ end=/^[ \t]*>[ \t>]*`\{3,}\s*$/ end=/^\%([ \t]*>\)\@!/ keepend contains=carveQuotePrefix,@NoSpell
-let s:tick = '[ \t]*>[ \t>]*`\{3,}'
-let s:eol = '\%(\n\|\%$\)'
-let s:lines = '\%(\%(\%(' . s:tick . '[^`]*\_$\)\@![ \t]*>.*' . s:eol . '\)\{,500}\)\@>'
-let s:bare = s:tick . '\s*' . s:eol
-let s:pairs = '\%(' . s:lines . s:bare . s:lines . s:bare . '\)\{,99}' . s:lines
-execute 'syntax sync match carveSync groupthere carveQuotedCodeBlock /\%#=1^[ \t]*>.*\n\%(' . s:lines . '\%('
-      \ . s:bare . s:pairs . s:tick . '\s*[^` \t]\|\%(>.*[^> \t]\s*\n\)\@<=' . s:bare . s:pairs . '\%([ \t]*>\)\@!\)\)\@=/'
-unlet s:tick s:eol s:lines s:bare s:pairs

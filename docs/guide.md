@@ -84,8 +84,9 @@ from 0.1.
   It then has the plain code color, without the colors of its language, and a
   caption directly below it stays uncolored. Not recognized are a comment, metadata or
   line block that began further up, a code block that goes on for more than 200,000
-  characters (500 lines in a quote), and the last code block of a file or quote if a
-  blank line stands in front of its closing fence. Run `:syntax sync fromstart` for exact colors.
+  characters (in a quote: 500 lines, or a quote more than three levels deep), and the
+  last code block of a file or quote if a blank line stands in front of its closing
+  fence. Run `:syntax sync fromstart` for exact colors.
 - `commentstring=%% %s` and a minimal list/quote indent for new lines. `=` leaves
   existing lines as they are, because indentation is structure in Carve.
 - Optional concealing (`let g:carve_conceal = 1`) and section folding

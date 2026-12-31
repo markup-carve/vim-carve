@@ -379,6 +379,20 @@ for below in [['> ```', '> x', '> ```'], ['> ```js', '> x', '> ```'], ['>', '> `
   call assert_equal('carveQuotedHeading', synIDattr(synID(182, 3, 1), 'name'), string(below))
 endfor
 
+" A code block around a quote wins. A list item opens a fence as well. A line of code may
+" end in `>`, a longer fence holds shorter ones, and depth and spacing of the markers count.
+call s:jump(['```md'] + quoted + ['> ```', 'x', '```', '# H'], {185: 'carveHeading1'})
+let head = ['>', '> # H', '>']
+for [above, below] in [[quoted, ['> - ```js', '>   x', '>   ```']], [quoted, ['> x', '>> ```']],
+      \ [['> ```html'] + quoted + ['> </div>', '> ```'], []],
+      \ [['> ````md'] + quoted + ['> ```js', '> x', '> ```', '> ````'], []],
+      \ [['> ```'] + quoted + ['> > ```', '> x', '> ```'], []]]
+  silent %delete _
+  call setline(1, above + head + below)
+  setlocal syntax=carve
+  call assert_equal('carveQuotedHeading', synIDattr(synID(len(above) + 2, 3, 1), 'name'), string([above[0], below]))
+endfor
+
 " The language keeps its colors when its opener is up to 75 lines above the screen.
 call s:jump(text + ['```csv'] + repeat(['a,b'], 110) + ['```'], {3050: 'carveCsvField'})
 

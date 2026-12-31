@@ -37,21 +37,22 @@ local function absolute(name)
   return vim.fn.fnamemodify(name, ':p')
 end
 
+local function unescape(name)
+  return (name:gsub('\\(.)', '%1'))
+end
+
 -- The file named in the argument of :CarveImport. A name escaped for the command
 -- line (`my\ notes.md`) is found when no file has the name as typed.
 function M.typed(name)
-  local plain = absolute((name:gsub('\\(.)', '%1')))
+  local plain = absolute(unescape(name))
   if vim.fn.filereadable(absolute(name)) ~= 1 and vim.fn.filereadable(plain) == 1 then
     return plain
   end
   return absolute(name)
 end
 
--- Completion for :CarveImport. Neovim's own file completion expands special
--- characters in a name. `lead` starts at the last space, so put the rest back.
-function M.complete(lead, line, pos)
-  local typed = line:sub(1, pos):match('CarveI%a*!?%s+(.*)$') or lead
-  local before = typed:sub(1, #typed - #lead)
+-- The paths that start with `typed`, folders with a slash behind them.
+local function matches(typed)
   -- On Windows a backslash separates folders, elsewhere it is part of the name.
   local split = vim.fn.has('win32') == 1 and '^(.*[/\\])([^/\\]*)$' or '^(.*/)([^/]*)$'
   local dir, base = typed:match(split)
@@ -64,20 +65,35 @@ function M.complete(lead, line, pos)
       break
     end
     if vim.startswith(name, base) and (base ~= '' or name:sub(1, 1) ~= '.') then
-      local path = dir .. name
-      local stat = uv.fs_stat(absolute(path))
-      -- Neovim drops a space in front of the argument.
-      path = before == '' and path:gsub('^%s', './%0') or path
-      table.insert(found, path:sub(#before + 1) .. (stat and stat.type == 'directory' and '/' or ''))
+      local stat = uv.fs_stat(absolute(dir .. name))
+      table.insert(found, dir .. name .. (stat and stat.type == 'directory' and '/' or ''))
     end
-  end
-  -- As in M.typed(), an escaped name counts when nothing has it as typed.
-  if #found == 0 and before == '' and typed:find('\\') then
-    local plain = typed:gsub('\\(.)', '%1')
-    return plain ~= typed and M.complete(plain, plain, #plain) or found
   end
   table.sort(found)
   return found
+end
+
+-- Completion for :CarveImport. Neovim's own file completion expands special
+-- characters in a name. `lead` starts at the last space, and only it is replaced.
+function M.complete(lead, line, pos)
+  local typed = line:sub(1, pos):match('CarveI%a*!?%s+(.*)$') or lead
+  local before = typed:sub(1, #typed - #lead)
+  local found = matches(typed)
+  local escaped = false
+  -- As in M.typed(), an escaped name counts when nothing has it as typed.
+  if #found == 0 and typed:find('\\', 1, true) then
+    found = matches(unescape(typed))
+    escaped = before:find('\\', 1, true) ~= nil
+    before = unescape(before)
+  end
+  return vim.tbl_map(function(path)
+    -- Neovim drops a space in front of the argument.
+    if before == '' and path:find('^%s') then
+      path = './' .. path
+    end
+    path = path:sub(#before + 1)
+    return escaped and path:gsub('\\', '\\\\') or path
+  end, found)
 end
 
 -- vim.g.carve_command may be a string or a list, e.g. { 'npx', '-y', '@markup-carve/carve' }.

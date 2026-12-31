@@ -226,6 +226,11 @@ vim.cmd('CarveImport! ~/%.md')
 assert(read(dir .. '/%.crv') == '4 [' .. dir .. '/%.md]\n')
 assert(vim.deep_equal(vim.fn.getcompletion('CarveImport ~/sub', 'cmdline'), { '~/sub dir/' }))
 assert(vim.deep_equal(vim.fn.getcompletion('CarveImport sub\\\\ dir/' .. tick, 'cmdline'), { 'sub dir/' .. names[1] }))
+for _, name in ipairs({ 'sub dir/my file.md', 'CarveImport file.md', 'file.md' }) do
+  assert(io.open(dir .. '/' .. name, 'w')):close()
+end
+assert(vim.deep_equal(vim.fn.getcompletion('CarveImport sub dir/my\\\\ f', 'cmdline'), { 'dir/my file.md' }))
+assert(vim.deep_equal(vim.fn.getcompletion('CarveImport CarveImport\\\\ f', 'cmdline'), { 'CarveImport file.md' }))
 -- A name that starts with a space must not become the one without it.
 for _, name in ipairs({ ' book.md', 'book.md' }) do
   assert(io.open(dir .. '/' .. name, 'w')):close()
